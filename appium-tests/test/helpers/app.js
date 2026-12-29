@@ -1,6 +1,3 @@
-const DEMO_USERNAME = 'demo';
-const DEMO_PASSWORD = 'TaskFlow123';
-
 function isTruthyAttribute(value) {
   return value === true || value === 'true';
 }
@@ -61,7 +58,6 @@ async function anyVisible(id) {
 async function waitForId(id, timeout = 15000) {
   await browser.waitUntil(
     async () => {
-      await dismissSavePasswordIfNeeded();
       const matches = await matchingElements(id);
       return matches.length > 0;
     },
@@ -75,62 +71,13 @@ async function waitForId(id, timeout = 15000) {
 
 async function waitForVisibleId(id, timeout = 15000) {
   await browser.waitUntil(
-    async () => {
-      await dismissSavePasswordIfNeeded();
-      return anyVisible(id);
-    },
+    async () => anyVisible(id),
     {
       timeout,
       timeoutMsg: `element (~${id}) still not visible after ${timeout}ms`
     }
   );
   return byId(id);
-}
-
-async function dismissSavePasswordIfNeeded() {
-  const laterButtons = await $$('~稍後再說');
-  if (laterButtons.length === 0) {
-    return false;
-  }
-
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const buttons = await $$('~稍後再說');
-    if (buttons.length === 0) {
-      return true;
-    }
-
-    try {
-      await tapCenter(buttons[0]);
-    } catch {
-      try {
-        await buttons[0].click();
-      } catch {
-        // The system sheet can ignore a click while it is still animating.
-      }
-    }
-
-    await browser.pause(400);
-  }
-
-  if ((await $$('~稍後再說')).length > 0) {
-    throw new Error('password save sheet did not dismiss');
-  }
-  return true;
-}
-
-async function waitForPasswordSheetToSettle() {
-  const appearDeadline = Date.now() + 2500;
-  while (Date.now() < appearDeadline) {
-    if ((await $$('~稍後再說')).length > 0) {
-      await dismissSavePasswordIfNeeded();
-      return;
-    }
-    if (await anyVisible('tasks.add')) {
-      return;
-    }
-    await browser.pause(200);
-  }
-  await dismissSavePasswordIfNeeded();
 }
 
 async function tapCenter(element) {
@@ -147,9 +94,42 @@ async function clickId(id) {
   await element.click();
 }
 
+async function enableSwitch(id) {
+  const element = await scrollUntilVisible(id);
+  if ((await element.getAttribute('value')) === '1') {
+    return element;
+  }
+
+  const location = await element.getLocation();
+  const size = await element.getSize();
+  await driver.execute('mobile: tap', {
+    x: Math.round(location.x + size.width - 36),
+    y: Math.round(location.y + size.height / 2)
+  });
+
+  await browser.waitUntil(
+    async () => (await (await byId(id)).getAttribute('value')) === '1',
+    {
+      timeout: 5000,
+      timeoutMsg: `switch (~${id}) did not turn on`
+    }
+  );
+  return byId(id);
+}
+
+async function scrollUntilVisible(id, attempts = 4) {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    if (await anyVisible(id)) {
+      return byId(id);
+    }
+    await driver.execute('mobile: swipe', { direction: 'up' });
+    await browser.pause(300);
+  }
+  return waitForVisibleId(id);
+}
+
 async function openSheet(buttonId, readyId) {
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    await dismissSavePasswordIfNeeded();
     const button = await waitForVisibleId(buttonId);
     if (attempt === 0) {
       await button.click();
@@ -161,7 +141,7 @@ async function openSheet(buttonId, readyId) {
       await waitForId(readyId, 4000);
       return;
     } catch {
-      // The first tap can land while a system sheet is still dismissing.
+      // The first tap can land while a sheet is still animating.
     }
   }
 
@@ -174,7 +154,7 @@ async function fillField(id, value) {
   try {
     await field.clearValue();
   } catch {
-    // Secure fields do not always support clearValue.
+    // Some fields do not always support clearValue.
   }
   await field.setValue(value);
 }
@@ -188,7 +168,7 @@ async function hideKeyboardIfNeeded() {
     return;
   }
 
-  const dismissTargets = ['login.title', 'addTask.notes', 'tasks.summary'];
+  const dismissTargets = ['addTask.notes', 'tasks.summary'];
   for (const id of dismissTargets) {
     const matches = await matchingElements(id);
     if (matches.length > 0) {
@@ -214,31 +194,27 @@ async function resetApp() {
     bundleId,
     arguments: ['-UITesting', '-ResetState']
   });
-  await waitForVisibleId('login.username');
-}
-
-async function login(username = DEMO_USERNAME, password = DEMO_PASSWORD) {
-  await fillField('login.username', username);
-  await fillField('login.password', password);
-  await hideKeyboardIfNeeded();
-  await clickId('login.submit');
-  await dismissSavePasswordIfNeeded();
-}
-
-async function loginAsDemo() {
-  await login();
-  await waitForId('tasks.screen');
-  await waitForPasswordSheetToSettle();
   await waitForVisibleId('tasks.add');
 }
 
-async function addTask({ title, notes = '' } = {}) {
+async function addTask({ title, notes = '', priority = '', tags = '' } = {}) {
   await openSheet('tasks.add', 'addTask.title');
 
   await fillField('addTask.title', title);
 
   if (notes) {
     await fillField('addTask.notes', notes);
+  }
+
+  if (tags) {
+    await fillField('addTask.tags', tags);
+  }
+
+  if (priority) {
+    await hideKeyboardIfNeeded();
+    const priorityButton = await $(`-ios predicate string:label == "${priority}"`);
+    await priorityButton.waitForDisplayed({ timeout: 8000 });
+    await priorityButton.click();
   }
 
   await hideKeyboardIfNeeded();
@@ -266,18 +242,17 @@ async function openTask(title) {
 }
 
 module.exports = {
-  DEMO_USERNAME,
-  DEMO_PASSWORD,
   byId,
   waitForId,
   waitForVisibleId,
   clickId,
+  enableSwitch,
+  scrollUntilVisible,
   openSheet,
+  fillField,
+  hideKeyboardIfNeeded,
   resetApp,
-  login,
-  loginAsDemo,
   addTask,
   findTaskTitle,
-  openTask,
-  dismissSavePasswordIfNeeded
+  openTask
 };

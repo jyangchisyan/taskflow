@@ -2,8 +2,9 @@ import SwiftUI
 
 @main
 struct TaskFlowApp: App {
-    @State private var authStore = AuthStore()
     @State private var taskStore = TaskStore()
+    @State private var apiKeyStore = APIKeyStore()
+    @State private var providerStore = AIProviderStore()
 
     init() {
         LaunchConfiguration.prepare()
@@ -12,15 +13,13 @@ struct TaskFlowApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
-                .environment(authStore)
                 .environment(taskStore)
+                .environment(apiKeyStore)
+                .environment(providerStore)
                 .onAppear {
-                    authStore.reload()
-                    if let username = authStore.username {
-                        taskStore.load(for: username, seedIfEmpty: !LaunchConfiguration.isUITesting)
-                    } else {
-                        taskStore.resetMemory()
-                    }
+                    taskStore.load(seedIfEmpty: !LaunchConfiguration.isUITesting)
+                    apiKeyStore.refresh()
+                    providerStore.refresh()
                 }
         }
     }

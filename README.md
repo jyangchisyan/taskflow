@@ -2,13 +2,48 @@
 
 這是一個 SwiftUI 任務管理 App，並附上 Appium XCUITest 自動化測試。可用 iOS 模擬器或實體 iPhone 執行。
 
-示範帳號：`demo` / `TaskFlow123`
+開啟 App 後即可直接使用，不需要帳號或密碼。若要讓任務與 AI 連動，在設定頁選擇 Grok 或 Gemini，並貼上對應的 `XAI_API_KEY` 或 `GEMINI_API_KEY`。
+
+公開專案：[github.com/jyangchisyan/taskflow](https://github.com/jyangchisyan/taskflow)
+
+本專案採用 [MIT License](LICENSE)。
+
+## 做過的事
+
+1. 做出 SwiftUI 任務 App `TaskFlow`，並用 Appium XCUITest 做自動化測試。
+2. 在模擬器與實體 iPhone 跑過測試；實體機需完成簽章、開啟 Developer Mode，並信任開發者憑證。
+3. 依這個範例寫了後面的 Appium 教學。
+4. 把專案上傳成公開 GitHub repo `taskflow`。
+5. 做了 App icon：紙飛機，並帶有任務飛出去的感覺。
+6. 移除帳號密碼，開啟 App 後直接進入任務列表。
+7. 串接 Grok API，讓任務列表、新增任務、任務詳情都能跟 Grok 連動。
+8. Grok API 金鑰改存在本機 Keychain，不寫進 UserDefaults、程式碼或 Git。
+9. 任務可設定到期日期與時間，列表與詳情會標明到期日。
+10. Grok 助理改回傳 JSON；確認後可依回覆新增、修改、刪除任務列表。
+11. 可把任務清單匯出成 Markdown，並複製或分享。
+12. 任務列表可左滑刪除任務。
+13. 任務列表可用排序圖示，依優先順序高低或到期日排列。
+14. 新增任務時可填標籤，列表與詳情會顯示，詳情頁也可修改。
+15. 任務列表往下滑時，「任務」標題固定在上方，不跟著清單移動。
+16. 把目前版本安裝到實體 iPhone，並保留原本的任務與 Keychain 金鑰。
+17. 任務列表可用標籤圖示，勾選要顯示的標籤任務。
+18. 任務列表可右滑切換完成狀態：右滑一次標為已完成，再右滑一次回到未完成。
+19. 新增 MIT License。
+20. 新增 Google Gemini API。設定頁可選擇 Grok 或 Gemini，Gemini 金鑰另外存在 Keychain。「AI 服務」放在「資料」下方。
 
 ## 功能
 
-- 使用示範帳號登入
-- 新增、完成、篩選、查看與刪除任務
-- 在設定頁登出
+- 啟動後直接進入任務列表；「任務」標題固定在摘要與篩選列上方，清單捲動時標題不跟著移動
+- 新增、完成、篩選、排序、查看任務；列表可右滑切換完成狀態，左滑刪除，也可從詳情頁刪除
+- 排序圖示可依最新建立、優先順序高到低、低到高，或到期日近到遠、遠到近排列；選擇會記住，重開 App 後仍使用上次的排序
+- 新增任務時可設定到期日期與時間，列表與詳情會標明到期日
+- 新增任務時可填標籤，多個標籤用頓號或逗號分隔；列表與詳情會顯示，詳情頁可再修改
+- 標籤圖示可勾選要顯示的標籤；勾選後只列出帶有那些標籤的任務，選擇會記住
+- 設定頁的「AI 服務」在「資料」下方，可選擇 Grok 或 Gemini。助理、補完備註與拆解任務會使用目前選擇的服務
+- 用助理依目前任務給建議；助理會讀到標籤。回覆使用 JSON，按「套用變更」後可新增、修改、刪除任務
+- 新增任務時可用目前選擇的 AI 補完備註與優先順序
+- 任務詳情頁可請目前選擇的 AI 拆解步驟，並把步驟加入任務列表
+- 在設定頁查看任務數量、把任務清單匯出成 Markdown、把 Grok 與 Gemini API 金鑰分別存進 Keychain，以及查看 App 資訊
 - 每個主要元件都有穩定的 `accessibilityIdentifier`，方便 Appium 定位
 
 ## 環境需求
@@ -34,14 +69,38 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 
 ```text
 TaskFlow/                              SwiftUI iOS App
+TaskFlow/TaskFlow/Networking/GrokClient.swift
+                                       Grok Responses API 與 JSON schema
+TaskFlow/TaskFlow/Networking/GeminiClient.swift
+                                       Gemini Interactions API 與 JSON schema
+TaskFlow/TaskFlow/Networking/TaskAssistantSupport.swift
+                                       Grok 與 Gemini 共用的提示與 JSON schema
+TaskFlow/TaskFlow/Support/KeychainStore.swift
+                                       Keychain 讀寫
+TaskFlow/TaskFlow/Models/APIKeyStore.swift
+                                       Grok 與 Gemini API 金鑰狀態
+TaskFlow/TaskFlow/Models/AIProviderStore.swift
+                                       目前選擇的 AI 服務
+TaskFlow/TaskFlow/Views/GrokAssistantView.swift
+                                       AI 助理與 JSON 任務變更
+TaskFlow/TaskFlow/Support/TaskMarkdownExporter.swift
+                                       任務清單轉成 Markdown
+TaskFlow/TaskFlow/Views/ExportMarkdownView.swift
+                                       Markdown 預覽、複製與分享
+TaskFlow/TaskFlow/Models/TaskItem.swift
+                                       任務、標籤與排序規則
 TaskFlow/TaskFlow/Support/AccessibilityID.swift
                                        測試用識別碼
 TaskFlow/TaskFlow/Support/LaunchConfiguration.swift
                                        -UITesting / -ResetState
+TaskFlow/TaskFlow/Assets.xcassets/AppIcon.appiconset/
+                                       App icon
 appium-tests/wdio.conf.js              Appium capabilities 與測試設定
-appium-tests/test/helpers/app.js       找元件、等待、登入、新增任務
-appium-tests/test/specs/login.spec.js  登入測試
+appium-tests/test/helpers/app.js       找元件、等待、新增任務
+appium-tests/test/specs/launch.spec.js 啟動測試
 appium-tests/test/specs/tasks.spec.js  任務流程測試
+appium-tests/test/specs/grok.spec.js   Grok 畫面與 JSON 變更測試
+appium-tests/test/specs/gemini.spec.js Gemini 金鑰與服務選擇測試
 scripts/build.sh                       編譯模擬器版本
 scripts/test.sh                        編譯、啟動模擬器並跑測試
 ```
@@ -88,6 +147,18 @@ xcodebuild \
 build/Build/Products/Debug-iphoneos/TaskFlow.app
 ```
 
+安裝並啟動到實體 iPhone（先查出 UDID：`xcrun xctrace list devices`）。覆蓋安裝會保留手機上既有的任務與 Keychain 金鑰：
+
+```bash
+export DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer"
+xcrun devicectl device install app --device <DEVICE_UDID> \
+  build/Build/Products/Debug-iphoneos/TaskFlow.app
+xcrun devicectl device process launch --device <DEVICE_UDID> \
+  --terminate-existing com.samueljiang.TaskFlow
+```
+
+一般使用時不要帶 `-UITesting` 或 `-ResetState`。若手機鎖定，先解鎖再啟動。
+
 也可以用 Xcode 開啟 `TaskFlow/TaskFlow.xcodeproj` 後執行。
 
 ## 執行 Appium 測試
@@ -103,7 +174,7 @@ build/Build/Products/Debug-iphoneos/TaskFlow.app
 1. 編譯 `TaskFlow.app`
 2. 啟動 iPhone 17 / iOS 26.2 模擬器
 3. 啟動 Appium
-4. 以 `-UITesting -ResetState` 啟動 App 並執行登入與任務流程測試
+4. 以 `-UITesting -ResetState` 啟動 App，並執行啟動、任務流程、Grok 與 Gemini 測試
 
 只重跑模擬器測試（App 已編譯完成時）：
 
@@ -125,20 +196,166 @@ cd appium-tests
 npx wdio run ./wdio.conf.js
 ```
 
-自動化測試啟動時，密碼欄會改用一般文字欄位，避免 iOS 系統的「要儲存密碼嗎？」工作表擋住後續操作。一般手動開啟 App 時仍使用安全密碼欄。
-
 第一次執行時，XCUITest driver 需要編譯 WebDriverAgent，可能會花幾分鐘。
+
+## 串接 Grok API
+
+1. 到 [console.x.ai](https://console.x.ai) 建立 API 金鑰
+2. 打開 TaskFlow 設定頁，在「資料」下方的「AI 服務」選擇 Grok
+3. 貼上 `XAI_API_KEY` 並儲存
+4. 金鑰會存在本機 Keychain，不會寫進 UserDefaults、程式碼或 Git
+
+模擬器裡的 App 不會自動讀到 Mac 終端機的環境變數。請在設定頁貼上金鑰。App 會呼叫 `https://api.grok.com/v1/responses`，模型為 `grok-4.7`，並要求結構化 JSON 回覆。
+
+## 串接 Gemini API
+
+1. 到 [Google AI Studio](https://aistudio.google.com/apikey) 建立 API 金鑰
+2. 打開 TaskFlow 設定頁，在「資料」下方的「AI 服務」選擇 Gemini
+3. 貼上 `GEMINI_API_KEY` 並儲存
+4. 金鑰會存在本機 Keychain，帳號與 Grok 金鑰分開，不會寫進 UserDefaults、程式碼或 Git
+
+模擬器裡的 App 不會自動讀到 Mac 終端機的環境變數。請在設定頁貼上金鑰。App 會呼叫 `https://generativelanguage.googleapis.com/v1beta/interactions`，模型為 `gemini-helium`，並要求結構化 JSON 回覆。請求使用 `x-goog-api-key`，並設定 `store: false`。
+
+選擇 Gemini 後，任務列表的助理、新增任務的補完備註，以及任務詳情的拆解，都會改呼叫 Gemini。JSON 任務變更的格式與 Grok 相同。
+
+## 任務列表
+
+「任務」是列表上方的固定標題。標籤與排序圖示和這個標題在同一列右側。往下滑時，只有任務清單移動，標題、摘要與篩選列留在原處。
+
+列表列可向右滑，把未完成任務標為已完成；再向右滑一次會回到未完成。整列滑到底也會切換。列表列可向左滑，按「刪除」或整列滑到底即可刪除，不會再跳出確認。從詳情頁刪除仍會先確認。
+
+## 排序
+
+「任務」標題右側的上下箭頭會打開排序選單：
+
+- 最新建立
+- 優先：高到低
+- 優先：低到高
+- 到期日：近到遠
+- 到期日：遠到近
+
+排序只改變目前畫面的顯示順序，不會改寫已儲存的任務。依到期日排序時，沒有到期日的任務排在後面。選擇會存在本機，重開 App 後仍使用上次的排序。
+
+## 到期日
+
+新增任務或打開詳情時，可開啟「設定到期日」。預設是明天 18:00。列表與詳情會顯示 `到期 M月d日 HH:mm`。未完成且已過期的任務，到期日會以紅字顯示。
+
+## 標籤
+
+新增任務或打開詳情時，可填標籤。多個標籤用頓號、逗號或半形逗號分隔，例如 `工作、重要`。空白與重複標籤會去掉。列表與詳情會顯示標籤，詳情頁修改後會直接儲存。
+
+「任務」標題右側的標籤圖示會列出目前任務用到的標籤。勾選一個或多個標籤後，列表只顯示帶有其中任一標籤的任務；沒有標籤的任務會先隱藏。按「顯示全部標籤」可取消勾選。選擇會存在本機，重開 App 後仍使用上次的標籤篩選。
+
+## Grok 助理與 JSON 任務變更
+
+任務列表右上角的 sparkles 會打開目前選擇的 AI 助理。預設是 Grok。助理會讀目前任務，並只回傳 JSON：
+
+```json
+{
+  "reply": "已新增一筆明天要做的事，並刪除已完成任務。",
+  "actions": [
+    {
+      "type": "add",
+      "id": "",
+      "title": "整理會議紀錄",
+      "notes": "補上決議與待辦",
+      "priority": "medium",
+      "dueAt": "2026-12-29T18:00:00+08:00",
+      "isDone": false,
+      "clearDueAt": false
+    },
+    {
+      "type": "update",
+      "id": "任務 UUID",
+      "title": "回覆設計稿意見",
+      "notes": "已由 Grok 修改",
+      "priority": "high",
+      "dueAt": "",
+      "isDone": true,
+      "clearDueAt": false
+    },
+    {
+      "type": "delete",
+      "id": "任務 UUID",
+      "title": "預約牙醫",
+      "notes": "",
+      "priority": "low",
+      "dueAt": "",
+      "isDone": true,
+      "clearDueAt": false
+    }
+  ]
+}
+```
+
+欄位說明：
+
+- `reply`：給使用者看的繁體中文說明
+- `actions`：要套用的任務變更；若只是詢問或討論，這裡是空陣列
+- `type`：只能是 `add`、`update` 或 `delete`
+- `id`：`update` 與 `delete` 使用現有任務 UUID；`add` 用空字串
+- `title`、`notes`、`priority`、`isDone`：新增或修改後的內容
+- `dueAt`：ISO8601 到期時間；沒有到期日就用空字串
+- `clearDueAt`：只有要清掉既有到期日時才是 `true`
+
+助理畫面會列出「JSON 任務變更」。按下「套用變更」後，App 才會新增、修改或刪除任務。修改與刪除優先用任務 UUID 對應；若沒對到，才用完全相同的標題。
+
+助理讀目前任務時會看到每筆任務的標籤。JSON 動作本身不包含標籤：新增的任務沒有標籤，修改既有任務時會保留原本的標籤。
+
+新增任務頁的補完備註按鈕，以及任務詳情的拆解按鈕，會顯示目前選擇的服務名稱。補完會更新備註與優先順序。拆解會提出較小步驟，確認後可加入任務列表。拆解時也會帶上該任務的標籤。
+
+UI 測試帶 `-UITesting` 時不會真的打 API。一般提問會得到略過 API 的回覆；若提問包含「更新任務列表」，測試模式會準備固定的 JSON 新增、修改、刪除動作，方便驗證套用流程。
+
+## 匯出 Markdown
+
+1. 打開設定頁
+2. 在「資料」按「匯出 Markdown」
+3. 預覽內容包含標題、完成狀態、優先順序、到期日、標籤與備註
+4. 可按「複製」，或用分享按鈕把 `TaskFlow-tasks.md` 存到檔案、傳到其他 App
+
+Markdown 會分成「進行中」與「已完成」兩段，例如：
+
+```markdown
+# TaskFlow 任務清單
+
+匯出時間：2026年12月28日 19:21
+未完成 1 項 · 已完成 0 項
+
+## 進行中
+
+- [ ] **匯出測試任務**
+  - 優先順序：中
+  - 到期：12月29日 18:00
+  - 標籤：工作、文件
+  - 備註：寫進 Markdown
+
+## 已完成
+
+還沒有完成的任務。
+```
 
 ## 測試涵蓋範圍
 
-- 登入畫面顯示
-- 錯誤密碼
-- 成功登入
+- 啟動後直接顯示任務列表
 - 新增任務必填驗證
 - 新增任務
+- 新增任務時設定到期日，並在列表與詳情顯示
+- 新增任務時填標籤，並在列表與詳情顯示
+- 用標籤圖示勾選要顯示的標籤任務
 - 完成任務與篩選
+- 在任務列表右滑切換完成與未完成
 - 從詳情頁刪除任務
-- 從設定頁登出
+- 在任務列表左滑刪除任務
+- 用排序圖示依優先順序與到期日排列任務
+- 設定頁顯示任務數量
+- 設定頁可把任務清單匯出成 Markdown
+- 開啟 Grok 助理畫面
+- UI 測試模式下送出提問會得到略過 API 的回覆
+- UI 測試模式下可用 JSON 變更新增、修改、刪除任務
+- 設定頁的 Grok API 金鑰存在 Keychain，重開 App 後仍在；若原本已有金鑰，測試不會覆寫或清除它
+- 設定頁顯示 Gemini API 金鑰狀態
+- 設定頁的 Gemini API 金鑰存在 Keychain，重開 App 後仍在；若原本已有金鑰，測試不會覆寫或清除它
+- 選擇 Gemini 後，UI 測試模式會略過 Gemini API
 
 ## 常用指令
 
@@ -149,6 +366,10 @@ make doctor
 ```
 
 `make doctor` 會檢查 XCUITest driver 的本機環境。
+
+## 授權
+
+本專案以 MIT License 授權，全文見 [LICENSE](LICENSE)。
 
 ---
 
@@ -163,7 +384,7 @@ Appium 負責在 iPhone 上自動操作 TaskFlow：找按鈕、輸入文字、�
 Appium 本身不直接畫 UI。它透過 **XCUITest driver** 跟 iOS 溝通。真正在手機上點擊的是 Apple 的 UI 測試框架；Appium 把它包成 WebDriver 指令。
 
 ```text
-測試腳本 (login.spec.js / tasks.spec.js)
+測試腳本 (launch.spec.js / tasks.spec.js / grok.spec.js / gemini.spec.js)
         ↓
 WebdriverIO  (wdio.conf.js)
         ↓
@@ -176,7 +397,7 @@ WebDriverAgent  (裝在模擬器或實體 iPhone 上)
 TaskFlow.app
 ```
 
-測試腳本說「點 `login.submit`」，Appium 把這句話轉給 WebDriverAgent，WebDriverAgent 再去點畫面上那個按鈕。
+測試腳本說「點 `tasks.add`」，Appium 把這句話轉給 WebDriverAgent，WebDriverAgent 再去點畫面上那個按鈕。
 
 ## 2. Capabilities：告訴 Appium 要測哪一台、哪一個 App
 
@@ -199,31 +420,45 @@ TaskFlow.app
 
 ## 3. 讓 App 變得測得到
 
-Appium 找元件，靠的是 iOS 的 accessibility tree，也就是 VoiceOver 看到的那棵樹。SwiftUI 畫面如果沒有穩定識別碼，測試只能靠「登入」這種顯示文字，文字一改測試就斷。
+Appium 找元件，靠的是 iOS 的 accessibility tree，也就是 VoiceOver 看到的那棵樹。SwiftUI 畫面如果沒有穩定識別碼，測試只能靠「新增任務」這種顯示文字，文字一改測試就斷。
 
 識別碼集中在 `TaskFlow/TaskFlow/Support/AccessibilityID.swift`：
 
 ```swift
-static let username = "login.username"
-static let password = "login.password"
-static let submit = "login.submit"
+static let add = "tasks.add"
+static let settings = "tasks.settings"
+static let save = "addTask.save"
 ```
 
 畫面再把它掛上去：
 
 ```swift
-TextField("帳號", text: $username)
-    .accessibilityIdentifier(AccessibilityID.Login.username)
+Button {
+    isPresentingAdd = true
+} label: {
+    Image(systemName: "plus")
+}
+.accessibilityIdentifier(AccessibilityID.Tasks.add)
 ```
 
-測試端用 `~login.username` 找它。`~` 是 WebdriverIO 對 accessibility id 的簡寫。
+測試端用 `~tasks.add` 找它。`~` 是 WebdriverIO 對 accessibility id 的簡寫。
 
 命名規則是 `畫面.元件`，例如：
 
-- `login.submit`
 - `tasks.add`
+- `tasks.sort`
+- `tasks.tagFilter`
 - `addTask.save`
+- `addTask.tags`
+- `detail.tags`
+- `settings.taskCount`
+- `settings.provider.grok`
+- `settings.provider.gemini`
+- `settings.keyStatus`
+- `settings.geminiKeyStatus`
 - `tasks.row.<uuid>.toggle`
+- `tasks.row.<uuid>.swipeToggle`
+- `tasks.row.<uuid>.delete`
 
 動態列表用任務 UUID，避免依賴「第 1 列」這種會因排序改變的位置：
 
@@ -236,10 +471,10 @@ static func toggle(_ id: UUID) -> String { "tasks.row.\(id.uuidString).toggle" }
 
 ## 4. 啟動參數：讓每次測試從同一狀態開始
 
-自動化最怕上次登入還留著。這個範例用兩個 launch argument：
+自動化最怕上次留下的任務還在。這個範例用兩個 launch argument：
 
-- `-ResetState`：清掉登入狀態和任務資料
-- `-UITesting`：關掉動畫，並把密碼欄改成一般文字欄，避免系統跳出「要儲存密碼嗎？」
+- `-ResetState`：清掉任務資料、記住的排序、標籤篩選與 AI 服務選擇，不會刪除 Keychain 裡的 Grok 或 Gemini API 金鑰
+- `-UITesting`：關掉動畫，讓畫面切換更穩定，並略過真正的 Grok 與 Gemini API 呼叫
 
 App 端在 `LaunchConfiguration.swift` 讀這些參數。測試端每次案例前重開 App：
 
@@ -249,7 +484,7 @@ await driver.execute('mobile: launchApp', {
   bundleId,
   arguments: ['-UITesting', '-ResetState']
 });
-await waitForVisibleId('login.username');
+await waitForVisibleId('tasks.add');
 ```
 
 `mobile: terminateApp`、`mobile: launchApp` 是 Appium 的 iOS 專用指令。看到 `driver.execute('mobile: ...')` 就是在呼叫這類擴充指令。
@@ -261,7 +496,7 @@ await waitForVisibleId('login.username');
 **Accessibility id，最穩**
 
 ```javascript
-await $('~login.submit')
+await $('~tasks.add')
 await $$('~tasks.add')   // 可能找到多個
 ```
 
@@ -288,11 +523,11 @@ $(`-ios class chain:**/*[\`name == "${id}"\`]`)
 
 ## 6. 一條測試在做什麼
 
-登入成功這條：
+啟動後直接進入任務列表這條：
 
 ```javascript
-it('signs in with the demo account', async () => {
-  await loginAsDemo();
+it('opens the task list on a fresh launch', async () => {
+  await expect(await waitForVisibleId('tasks.add')).toBeDisplayed();
   await expect(await byId('tasks.summary')).toHaveText('未完成 0 項 · 已完成 0 項');
   await expect(await byId('tasks.empty')).toBeExisting();
 });
@@ -300,13 +535,12 @@ it('signs in with the demo account', async () => {
 
 步驟是：
 
-1. `beforeEach` 先 `resetApp()`，回到登入頁
-2. 在 `login.username`、`login.password` 輸入 `demo` / `TaskFlow123`
-3. 點 `login.submit`
-4. 等到 `tasks.add` 出現
-5. 斷言摘要是「未完成 0 項 · 已完成 0 項」
+1. `beforeEach` 先 `resetApp()`，回到空白任務列表
+2. 等到 `tasks.add` 出現
+3. 斷言摘要是「未完成 0 項 · 已完成 0 項」
+4. 確認空狀態存在
 
-任務測試也是同一套路：先登入，再操作，再斷言。完成任務時，先用標題找到那一列，再從 `name` 取出 UUID，最後點該列的完成按鈕：
+任務測試也是同一套路：先重開 App，再操作，再斷言。完成任務時，先用標題找到那一列，再從 `name` 取出 UUID，最後點該列的完成按鈕：
 
 ```javascript
 const firstTitle = await findTaskTitle('更新文件');
@@ -317,7 +551,7 @@ await clickId(`tasks.row.${taskId}.toggle`);
 
 ## 7. 為什麼測試裡一直在 wait
 
-手機畫面不是瞬間完成的。點了登入，任務頁可能還在轉場。如果立刻找 `tasks.add`，常常找不到。
+手機畫面不是瞬間完成的。點了新增，表單可能還在轉場。如果立刻找 `addTask.title`，常常找不到。
 
 所以 helper 等到條件成立，而不是固定睡幾秒：
 
@@ -338,9 +572,6 @@ await browser.waitUntil(
 
 ## 8. 這個範例實際遇過的狀況
 
-**系統對話框會擋住整個 App**  
-登入後 iOS 可能跳出「要儲存密碼嗎？」。這時 App 視窗會變成 `visible=false`，後面的 `tasks.add` 會找不到。處理方式有兩層：UI 測試時改用一般文字欄；若還是出現，就點「稍後再說」。
-
 **同一個 accessibility id 可能對到兩個節點**  
 SwiftUI toolbar 常見。解法是 `strictSelectors: false`，再優先選可見的 Button。
 
@@ -353,11 +584,29 @@ SwiftUI toolbar 常見。解法是 `strictSelectors: false`，再優先選可見
 **第一次跑會比較久**  
 XCUITest driver 要先編譯 WebDriverAgent。之後同一台機器會快很多。
 
+**鍵盤可能擋住下方按鈕**  
+新增任務頁加上標籤欄後，到期日開關、AI 補完按鈕，以及助理的「套用變更」，都可能被鍵盤擋住。測試會先捲到元件可見再點。iOS Switch 用整列點擊常常不會切換，測試改點右側開關。
+
+**左滑刪除要先滑出按鈕**  
+任務列的刪除按鈕平常不在畫面上。測試先對該列做 `mobile: swipe`，再點 `tasks.row.<uuid>.delete`。
+
+**右滑切換完成狀態**  
+測試對任務列做較長的向右拖曳，確認滑動本身會切換完成狀態。若只露出按鈕，再點 `tasks.row.<uuid>.swipeToggle`。
+
+**排序選單用識別碼選項**  
+排序按鈕是 `tasks.sort`。選項識別碼是 `tasks.sort.priorityHigh`、`tasks.sort.priorityLow`、`tasks.sort.dueSoon`、`tasks.sort.dueLate`。
+
+**標籤篩選用勾選**  
+標籤按鈕是 `tasks.tagFilter`。選項識別碼是 `tasks.tagFilter.<標籤>`，例如 `tasks.tagFilter.工作`。取消勾選用 `tasks.tagFilter.clear`。
+
+**Grok 與 Gemini 測試預設不打真的 API**  
+`wdio.conf.js` 會帶 `-UITesting`。要驗證真實回覆時，需重開 App 且不要帶 `-UITesting`、`-ResetState`，並使用 `noReset: true`，以免清掉 Keychain 金鑰。
+
 ## 9. 建議練習順序
 
-1. 跑 `./scripts/test.sh`，看 8 項測試怎麼過
-2. 打開 `login.spec.js`，對照畫面上的 `login.username`、`login.submit`
-3. 改一個斷言，例如把錯誤訊息改成錯的字，看測試如何失敗
+1. 跑 `./scripts/test.sh`，看 21 項測試怎麼過
+2. 打開 `launch.spec.js`，對照畫面上的 `tasks.add`、`tasks.summary`
+3. 改一個斷言，例如把摘要文字改成錯的字，看測試如何失敗
 4. 在 `tasks.spec.js` 加一條新測試：新增任務後，用 `tasks.filter.active` 確認它還在未完成列表
 5. 用 Appium Inspector 連上模擬器，看 accessibility tree 裡的 `name` 是否等於你設的 `accessibilityIdentifier`
 

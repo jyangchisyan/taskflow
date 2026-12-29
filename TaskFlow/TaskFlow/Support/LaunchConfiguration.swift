@@ -28,8 +28,7 @@ enum LaunchConfiguration {
         if let bundleID = Bundle.main.bundleIdentifier {
             UserDefaults.standard.removePersistentDomain(forName: bundleID)
         }
-        UserDefaults.standard.removeObject(forKey: AuthStore.sessionKey)
-        UserDefaults.standard.removeObject(forKey: TaskStore.storageKeyPrefix)
+        UserDefaults.standard.removeObject(forKey: TaskStore.storageKey)
         UserDefaults.standard.synchronize()
     }
 }

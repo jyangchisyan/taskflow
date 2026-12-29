@@ -2,9 +2,11 @@ import SwiftUI
 
 struct TaskListView: View {
     @Environment(TaskStore.self) private var taskStore
+    @Environment(AIProviderStore.self) private var providerStore
 
     @State private var isPresentingAdd = false
     @State private var isPresentingSettings = false
+    @State private var isPresentingGrok = false
     @State private var selectedTaskID: UUID?
 
     var body: some View {
@@ -12,14 +14,21 @@ struct TaskListView: View {
 
         NavigationStack {
             VStack(spacing: 0) {
+                titleHeader
                 summaryBar
                 filterBar
                 content
             }
             .background(Color(.systemGroupedBackground))
             .navigationTitle("任務")
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Color.clear
+                        .frame(width: 1, height: 1)
+                        .accessibilityHidden(true)
+                }
+
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
                         isPresentingSettings = true
@@ -28,6 +37,16 @@ struct TaskListView: View {
                     }
                     .accessibilityIdentifier(AccessibilityID.Tasks.settings)
                     .accessibilityLabel("設定")
+                }
+
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        isPresentingGrok = true
+                    } label: {
+                        Image(systemName: "sparkles")
+                    }
+                    .accessibilityIdentifier(AccessibilityID.Tasks.grok)
+                    .accessibilityLabel("\(providerStore.provider.title) 助理")
                 }
 
                 ToolbarItem(placement: .topBarTrailing) {
@@ -46,12 +65,29 @@ struct TaskListView: View {
             .sheet(isPresented: $isPresentingSettings) {
                 SettingsView()
             }
+            .sheet(isPresented: $isPresentingGrok) {
+                GrokAssistantView()
+            }
             .navigationDestination(item: $selectedTaskID) { taskID in
                 TaskDetailView(taskID: taskID)
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(AccessibilityID.Tasks.screen)
         }
+    }
+
+    private var titleHeader: some View {
+        HStack(alignment: .center, spacing: 8) {
+            Text("任務")
+                .font(.largeTitle.bold())
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            tagFilterMenu
+            sortMenu
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 2)
+        .padding(.bottom, 2)
     }
 
     private var summaryBar: some View {
@@ -71,12 +107,23 @@ struct TaskListView: View {
 
     private var filterBar: some View {
         HStack(spacing: 8) {
+            filterChips
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 20)
+        .padding(.bottom, 12)
+    }
+
+    private var filterChips: some View {
+        HStack(spacing: 8) {
             ForEach(TaskFilter.allCases) { filter in
                 Button {
                     taskStore.filter = filter
                 } label: {
                     Text(filter.title)
                         .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
                         .background(
@@ -89,10 +136,63 @@ struct TaskListView: View {
                 .accessibilityIdentifier(filter.accessibilityID)
                 .accessibilityAddTraits(taskStore.filter == filter ? .isSelected : [])
             }
-            Spacer()
         }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 12)
+    }
+
+    private var tagFilterMenu: some View {
+        Menu {
+            if taskStore.availableTags.isEmpty {
+                Text("目前沒有標籤")
+                    .accessibilityIdentifier(AccessibilityID.Tasks.tagFilterEmpty)
+            } else {
+                ForEach(taskStore.availableTags, id: \.self) { tag in
+                    Toggle(tag, isOn: tagFilterBinding(tag))
+                        .accessibilityIdentifier(AccessibilityID.Tasks.tagFilterOption(tag))
+                }
+
+                if !taskStore.selectedTags.isEmpty {
+                    Button("顯示全部標籤") {
+                        taskStore.clearTagFilter()
+                    }
+                    .accessibilityIdentifier(AccessibilityID.Tasks.tagFilterClear)
+                }
+            }
+        } label: {
+            Image(systemName: taskStore.selectedTags.isEmpty ? "tag" : "tag.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(taskStore.selectedTags.isEmpty ? Color.primary : Color.accentColor)
+                .frame(width: 36, height: 36)
+                .background(Color(.secondarySystemGroupedBackground), in: Circle())
+        }
+        .accessibilityIdentifier(AccessibilityID.Tasks.tagFilter)
+        .accessibilityLabel(tagFilterLabel)
+        .fixedSize()
+    }
+
+    private var sortMenu: some View {
+        Menu {
+            ForEach(TaskSort.allCases) { option in
+                Button {
+                    taskStore.setSort(option)
+                } label: {
+                    if taskStore.sort == option {
+                        Label(option.title, systemImage: "checkmark")
+                    } else {
+                        Text(option.title)
+                    }
+                }
+                .accessibilityIdentifier(option.accessibilityID)
+            }
+        } label: {
+            Image(systemName: "arrow.up.arrow.down")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.primary)
+                .frame(width: 36, height: 36)
+                .background(Color(.secondarySystemGroupedBackground), in: Circle())
+        }
+        .accessibilityIdentifier(AccessibilityID.Tasks.sort)
+        .accessibilityLabel("排序，\(taskStore.sort.title)")
+        .fixedSize()
     }
 
     @ViewBuilder
@@ -122,6 +222,28 @@ struct TaskListView: View {
                     .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
+                    .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                        Button {
+                            taskStore.toggle(task.id)
+                        } label: {
+                            Label(
+                                task.isDone ? "未完成" : "完成",
+                                systemImage: task.isDone ? "circle" : "checkmark"
+                            )
+                        }
+                        .tint(task.isDone ? Color.orange : Color.green)
+                        .accessibilityIdentifier(AccessibilityID.Tasks.swipeToggle(task.id))
+                        .accessibilityLabel(task.isDone ? "標示為未完成" : "標示為完成")
+                    }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                        Button(role: .destructive) {
+                            taskStore.delete(task.id)
+                        } label: {
+                            Label("刪除", systemImage: "trash")
+                        }
+                        .accessibilityIdentifier(AccessibilityID.Tasks.delete(task.id))
+                        .accessibilityLabel("刪除")
+                    }
                 }
             }
             .listStyle(.plain)
@@ -135,11 +257,32 @@ struct TaskListView: View {
     }
 
     private var emptyMessage: String {
+        if !taskStore.selectedTags.isEmpty {
+            return "沒有符合標籤的任務"
+        }
         switch taskStore.filter {
         case .all: return "目前沒有任務"
         case .active: return "沒有進行中的任務"
         case .done: return "還沒有完成的任務"
         }
+    }
+
+    private var tagFilterLabel: String {
+        if taskStore.selectedTags.isEmpty {
+            return "標籤篩選"
+        }
+        return "標籤篩選，\(TaskTags.display(taskStore.selectedTags))"
+    }
+
+    private func tagFilterBinding(_ tag: String) -> Binding<Bool> {
+        Binding(
+            get: { taskStore.isTagSelected(tag) },
+            set: { isOn in
+                if isOn != taskStore.isTagSelected(tag) {
+                    taskStore.toggleTagFilter(tag)
+                }
+            }
+        )
     }
 }
 
@@ -185,6 +328,22 @@ private struct TaskRowView: View {
                                 .lineLimit(1)
                         }
                     }
+
+                    if let dueDateText = task.dueDateText {
+                        Text(dueDateText)
+                            .font(.caption)
+                            .foregroundStyle(task.isOverdue ? Color.red : Color.secondary)
+                            .accessibilityIdentifier(AccessibilityID.Tasks.dueDate(task.id))
+                    }
+
+                    if !task.tags.isEmpty {
+                        Text(task.tagsText)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .accessibilityIdentifier(AccessibilityID.Tasks.tags(task.id))
+                            .accessibilityLabel("標籤 \(task.tagsText)")
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -207,6 +366,7 @@ private struct TaskRowView: View {
 
 #Preview {
     TaskListView()
-        .environment(AuthStore())
         .environment(TaskStore())
+        .environment(APIKeyStore())
+        .environment(AIProviderStore())
 }
