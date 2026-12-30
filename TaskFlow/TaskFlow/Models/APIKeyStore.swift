@@ -5,11 +5,17 @@ import Observation
 final class APIKeyStore {
     static let keychainAccount = "xai.api.key"
     static let geminiKeychainAccount = "gemini.api.key"
+    static let openAIKeychainAccount = "openai.api.key"
+    static let claudeKeychainAccount = "claude.api.key"
 
     private(set) var hasKey = false
     private(set) var hasGeminiKey = false
+    private(set) var hasOpenAIKey = false
+    private(set) var hasClaudeKey = false
     private(set) var lastError = ""
     private(set) var lastGeminiError = ""
+    private(set) var lastOpenAIError = ""
+    private(set) var lastClaudeError = ""
 
     init() {
         refresh()
@@ -18,6 +24,8 @@ final class APIKeyStore {
     func refresh() {
         hasKey = !(resolvedKey()?.isEmpty ?? true)
         hasGeminiKey = !(resolvedGeminiKey()?.isEmpty ?? true)
+        hasOpenAIKey = !(resolvedOpenAIKey()?.isEmpty ?? true)
+        hasClaudeKey = !(resolvedClaudeKey()?.isEmpty ?? true)
     }
 
     func resolvedKey() -> String? {
@@ -28,10 +36,20 @@ final class APIKeyStore {
         storedKey(account: Self.geminiKeychainAccount)
     }
 
+    func resolvedOpenAIKey() -> String? {
+        storedKey(account: Self.openAIKeychainAccount)
+    }
+
+    func resolvedClaudeKey() -> String? {
+        storedKey(account: Self.claudeKeychainAccount)
+    }
+
     func resolvedKey(for provider: AIProvider) -> String? {
         switch provider {
         case .grok: return resolvedKey()
         case .gemini: return resolvedGeminiKey()
+        case .openai: return resolvedOpenAIKey()
+        case .claude: return resolvedClaudeKey()
         }
     }
 
@@ -39,6 +57,8 @@ final class APIKeyStore {
         switch provider {
         case .grok: return hasKey
         case .gemini: return hasGeminiKey
+        case .openai: return hasOpenAIKey
+        case .claude: return hasClaudeKey
         }
     }
 
@@ -50,6 +70,14 @@ final class APIKeyStore {
         lastGeminiError = save(key, account: Self.geminiKeychainAccount, hasKey: { self.hasGeminiKey })
     }
 
+    func saveOpenAI(_ key: String) {
+        lastOpenAIError = save(key, account: Self.openAIKeychainAccount, hasKey: { self.hasOpenAIKey })
+    }
+
+    func saveClaude(_ key: String) {
+        lastClaudeError = save(key, account: Self.claudeKeychainAccount, hasKey: { self.hasClaudeKey })
+    }
+
     func clear() {
         lastError = ""
         KeychainStore.delete(account: Self.keychainAccount)
@@ -59,6 +87,18 @@ final class APIKeyStore {
     func clearGemini() {
         lastGeminiError = ""
         KeychainStore.delete(account: Self.geminiKeychainAccount)
+        refresh()
+    }
+
+    func clearOpenAI() {
+        lastOpenAIError = ""
+        KeychainStore.delete(account: Self.openAIKeychainAccount)
+        refresh()
+    }
+
+    func clearClaude() {
+        lastClaudeError = ""
+        KeychainStore.delete(account: Self.claudeKeychainAccount)
         refresh()
     }
 

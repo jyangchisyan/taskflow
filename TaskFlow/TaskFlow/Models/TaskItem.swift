@@ -26,6 +26,7 @@ enum TaskPriority: String, Codable, CaseIterable, Identifiable {
 
 enum TaskSort: String, CaseIterable, Identifiable {
     case newest
+    case manual
     case priorityHigh
     case priorityLow
     case dueSoon
@@ -36,6 +37,7 @@ enum TaskSort: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .newest: return "最新建立"
+        case .manual: return "手動排序"
         case .priorityHigh: return "優先：高到低"
         case .priorityLow: return "優先：低到高"
         case .dueSoon: return "到期日：近到遠"
@@ -51,6 +53,8 @@ enum TaskSort: String, CaseIterable, Identifiable {
         switch self {
         case .newest:
             return lhs.createdAt > rhs.createdAt
+        case .manual:
+            return false
         case .priorityHigh:
             if lhs.priority.rank != rhs.priority.rank {
                 return lhs.priority.rank > rhs.priority.rank
@@ -109,6 +113,18 @@ enum TaskFilter: String, CaseIterable, Identifiable {
     }
 }
 
+struct Subtask: Identifiable, Codable, Equatable {
+    var id: UUID
+    var title: String
+    var isDone: Bool
+
+    init(id: UUID = UUID(), title: String, isDone: Bool = false) {
+        self.id = id
+        self.title = title
+        self.isDone = isDone
+    }
+}
+
 struct TaskItem: Identifiable, Codable, Equatable {
     var id: UUID
     var title: String
@@ -118,6 +134,7 @@ struct TaskItem: Identifiable, Codable, Equatable {
     var createdAt: Date
     var dueAt: Date?
     var tags: [String]
+    var subtasks: [Subtask]
 
     init(
         id: UUID = UUID(),
@@ -127,7 +144,8 @@ struct TaskItem: Identifiable, Codable, Equatable {
         isDone: Bool = false,
         createdAt: Date = Date(),
         dueAt: Date? = nil,
-        tags: [String] = []
+        tags: [String] = [],
+        subtasks: [Subtask] = []
     ) {
         self.id = id
         self.title = title
@@ -137,10 +155,20 @@ struct TaskItem: Identifiable, Codable, Equatable {
         self.createdAt = createdAt
         self.dueAt = dueAt
         self.tags = TaskTags.normalized(tags)
+        self.subtasks = subtasks
     }
 
     var tagsText: String {
         TaskTags.display(tags)
+    }
+
+    var doneSubtaskCount: Int {
+        subtasks.filter(\.isDone).count
+    }
+
+    var subtaskProgressText: String? {
+        guard !subtasks.isEmpty else { return nil }
+        return "子任務 \(doneSubtaskCount)/\(subtasks.count)"
     }
 
     var dueDateText: String? {
@@ -160,7 +188,7 @@ struct TaskItem: Identifiable, Codable, Equatable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, notes, priority, isDone, createdAt, dueAt, tags
+        case id, title, notes, priority, isDone, createdAt, dueAt, tags, subtasks
     }
 
     init(from decoder: Decoder) throws {
@@ -173,6 +201,7 @@ struct TaskItem: Identifiable, Codable, Equatable {
         createdAt = try container.decode(Date.self, forKey: .createdAt)
         dueAt = try container.decodeIfPresent(Date.self, forKey: .dueAt)
         tags = TaskTags.normalized(try container.decodeIfPresent([String].self, forKey: .tags) ?? [])
+        subtasks = try container.decodeIfPresent([Subtask].self, forKey: .subtasks) ?? []
     }
 }
 

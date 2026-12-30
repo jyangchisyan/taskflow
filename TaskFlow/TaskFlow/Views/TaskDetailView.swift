@@ -14,6 +14,10 @@ struct TaskDetailView: View {
     @State private var grokError = ""
     @State private var tagsDraft = ""
     @State private var didLoadTags = false
+    @State private var subtaskDraft = ""
+    @State private var subtaskError = ""
+    @State private var subtaskEditMode: EditMode = .inactive
+    @FocusState private var isSubtaskFieldFocused: Bool
 
     private let client = TaskAssistantClient()
 
@@ -43,6 +47,76 @@ struct TaskDetailView: View {
                             .onChange(of: tagsDraft) { _, newValue in
                                 taskStore.setTags(task.id, tags: TaskTags.parse(newValue))
                             }
+                    }
+
+                    Section("子任務") {
+                        if let progress = task.subtaskProgressText {
+                            Text(progress)
+                                .foregroundStyle(.secondary)
+                                .accessibilityIdentifier(AccessibilityID.Detail.subtaskProgress)
+                        } else {
+                            Text("還沒有子任務")
+                                .foregroundStyle(.secondary)
+                                .accessibilityIdentifier(AccessibilityID.Detail.subtaskProgress)
+                        }
+
+                        if task.subtasks.count > 1 {
+                            Button(subtaskEditMode == .active ? "完成排列" : "排列子任務") {
+                                subtaskEditMode = subtaskEditMode == .active ? .inactive : .active
+                            }
+                            .accessibilityIdentifier(AccessibilityID.Detail.reorderSubtasks)
+                        }
+
+                        ForEach(task.subtasks) { subtask in
+                            HStack(spacing: 12) {
+                                Button {
+                                    taskStore.toggleSubtask(task.id, subtaskID: subtask.id)
+                                } label: {
+                                    Image(systemName: subtask.isDone ? "checkmark.circle.fill" : "circle")
+                                        .foregroundStyle(subtask.isDone ? Color.accentColor : Color.secondary)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier(AccessibilityID.Detail.subtaskToggle(subtask.id))
+                                .accessibilityLabel(subtask.isDone ? "標示子任務為未完成" : "標示子任務為完成")
+
+                                Text(subtask.title)
+                                    .strikethrough(subtask.isDone)
+                                    .foregroundStyle(subtask.isDone ? .secondary : .primary)
+                                    .accessibilityIdentifier(AccessibilityID.Detail.subtaskTitle(subtask.id))
+                            }
+                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                Button(role: .destructive) {
+                                    taskStore.deleteSubtask(task.id, subtaskID: subtask.id)
+                                } label: {
+                                    Label("刪除", systemImage: "trash")
+                                }
+                                .accessibilityIdentifier(AccessibilityID.Detail.subtaskDelete(subtask.id))
+                                .accessibilityLabel("刪除子任務")
+                            }
+                        }
+                        .onMove(perform: subtaskEditMode == .active ? { source, destination in
+                            taskStore.moveSubtasks(task.id, from: source, to: destination)
+                        } : nil)
+                        .deleteDisabled(true)
+
+                        TextField("新增子任務", text: $subtaskDraft)
+                            .submitLabel(.done)
+                            .focused($isSubtaskFieldFocused)
+                            .onSubmit {
+                                addSubtask(to: task.id)
+                            }
+                            .accessibilityIdentifier(AccessibilityID.Detail.subtaskTitle)
+
+                        Button("加入子任務") {
+                            addSubtask(to: task.id)
+                        }
+                        .accessibilityIdentifier(AccessibilityID.Detail.addSubtask)
+
+                        if !subtaskError.isEmpty {
+                            Text(subtaskError)
+                                .foregroundStyle(.red)
+                                .accessibilityIdentifier(AccessibilityID.Detail.subtaskError)
+                        }
                     }
 
                     Section("到期日") {
@@ -115,14 +189,8 @@ struct TaskDetailView: View {
                         }
 
                         if !grokTasks.isEmpty {
-                            Button("把拆解步驟加入任務列表") {
-                                for item in grokTasks {
-                                    _ = taskStore.add(
-                                        title: item.title,
-                                        notes: item.notes,
-                                        priority: item.taskPriority
-                                    )
-                                }
+                            Button("把拆解步驟加入子任務") {
+                                taskStore.addSubtasks(task.id, titles: grokTasks.map(\.title))
                                 grokTasks = []
                             }
                             .accessibilityIdentifier(AccessibilityID.Detail.grokAdd)
@@ -138,6 +206,16 @@ struct TaskDetailView: View {
                 }
                 .navigationTitle("任務詳情")
                 .navigationBarTitleDisplayMode(.inline)
+                .environment(\.editMode, subtaskEditMode == .active ? $subtaskEditMode : .constant(.inactive))
+                .toolbar {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button("完成") {
+                            isSubtaskFieldFocused = false
+                        }
+                        .accessibilityIdentifier(AccessibilityID.Detail.keyboardDone)
+                    }
+                }
                 .confirmationDialog("確定要刪除這筆任務？", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
                     Button("刪除", role: .destructive) {
                         taskStore.delete(task.id)
@@ -153,6 +231,15 @@ struct TaskDetailView: View {
             }
         }
         .accessibilityIdentifier(AccessibilityID.Detail.screen)
+    }
+
+    private func addSubtask(to taskID: UUID) {
+        if taskStore.addSubtask(taskID, title: subtaskDraft) != nil {
+            subtaskDraft = ""
+            subtaskError = ""
+        } else {
+            subtaskError = "請輸入子任務名稱"
+        }
     }
 
     private func dueDateEnabled(for task: TaskItem) -> Binding<Bool> {

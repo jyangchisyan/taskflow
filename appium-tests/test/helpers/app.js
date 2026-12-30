@@ -100,24 +100,62 @@ async function enableSwitch(id) {
     return element;
   }
 
-  const location = await element.getLocation();
-  const size = await element.getSize();
-  await driver.execute('mobile: tap', {
-    x: Math.round(location.x + size.width - 36),
-    y: Math.round(location.y + size.height / 2)
-  });
-
-  await browser.waitUntil(
-    async () => (await (await byId(id)).getAttribute('value')) === '1',
-    {
-      timeout: 5000,
-      timeoutMsg: `switch (~${id}) did not turn on`
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const current = await byId(id);
+    if ((await current.getAttribute('value')) === '1') {
+      return current;
     }
-  );
+
+    const location = await current.getLocation();
+    const size = await current.getSize();
+    await driver.execute('mobile: tap', {
+      x: Math.round(location.x + size.width - 36),
+      y: Math.round(location.y + size.height / 2)
+    });
+
+    try {
+      await browser.waitUntil(
+        async () => (await (await byId(id)).getAttribute('value')) === '1',
+        {
+          timeout: 2500,
+          timeoutMsg: `switch (~${id}) did not turn on`
+        }
+      );
+      return byId(id);
+    } catch (error) {
+      if (attempt === 2) {
+        throw error;
+      }
+    }
+  }
+
   return byId(id);
 }
 
-async function scrollUntilVisible(id, attempts = 4) {
+async function dismissKeyboardDone(id) {
+  try {
+    if (!(await driver.isKeyboardShown())) {
+      return;
+    }
+  } catch {
+    return;
+  }
+
+  const matches = await matchingElements(id);
+  for (const match of matches) {
+    if (isTruthyAttribute(await match.getAttribute('visible'))) {
+      await match.click();
+      await browser.pause(300);
+      return;
+    }
+  }
+}
+
+async function dismissSettingsKeyboard() {
+  await dismissKeyboardDone('settings.keyboardDone');
+}
+
+async function scrollUntilVisible(id, attempts = 8) {
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     if (await anyVisible(id)) {
       return byId(id);
@@ -159,6 +197,41 @@ async function fillField(id, value) {
   await field.setValue(value);
 }
 
+async function sendAssistantPrompt(text) {
+  await fillField('grok.prompt', text);
+
+  await browser.waitUntil(
+    async () => {
+      const value = await (await byId('grok.prompt')).getAttribute('value');
+      return typeof value === 'string' && value.includes(text);
+    },
+    {
+      timeout: 8000,
+      timeoutMsg: 'assistant prompt was not filled'
+    }
+  );
+
+  await browser.waitUntil(
+    async () => {
+      const enabled = await (await byId('grok.send')).getAttribute('enabled');
+      return isTruthyAttribute(enabled);
+    },
+    {
+      timeout: 8000,
+      timeoutMsg: 'element (~grok.send) stayed disabled'
+    }
+  );
+
+  await clickId('grok.send');
+
+  try {
+    return await waitForVisibleId('grok.reply', 5000);
+  } catch {
+    await clickId('grok.send');
+    return waitForVisibleId('grok.reply');
+  }
+}
+
 async function hideKeyboardIfNeeded() {
   try {
     if (!(await driver.isKeyboardShown())) {
@@ -168,7 +241,7 @@ async function hideKeyboardIfNeeded() {
     return;
   }
 
-  const dismissTargets = ['addTask.notes', 'tasks.summary'];
+  const dismissTargets = ['detail.keyboardDone', 'addTask.notes', 'tasks.summary'];
   for (const id of dismissTargets) {
     const matches = await matchingElements(id);
     if (matches.length > 0) {
@@ -250,7 +323,10 @@ module.exports = {
   scrollUntilVisible,
   openSheet,
   fillField,
+  sendAssistantPrompt,
   hideKeyboardIfNeeded,
+  dismissSettingsKeyboard,
+  dismissKeyboardDone,
   resetApp,
   addTask,
   findTaskTitle,

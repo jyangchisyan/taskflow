@@ -10,7 +10,13 @@ enum TaskAssistantPrompts {
         action.type 只能是 add、update 或 delete。
         update 與 delete 必須使用清單裡的任務 id，並填入該任務目前的 title。
         add 的 id 請用空字串。
-        修改時請填完整的新 title、notes、priority、isDone。
+        修改時請填完整的新 title、notes、priority、isDone、tags、subtasks。
+        tags 是字串陣列，例如 ["工作","重要"]；沒有標籤就用空陣列。
+        新增時也要填 tags。若不改標籤，update 請填入該任務目前的標籤。
+        subtasks 是陣列，每筆包含 id、title、isDone。
+        新增子任務時 id 用空字串。修改既有子任務時使用清單裡的子任務 id。
+        沒有子任務就用空陣列。若不改子任務，update 請填入該任務目前的子任務。
+        可以新增、改名、勾選完成或拿掉子任務。
         dueAt 使用 ISO8601，例如 2026-12-29T18:00:00+08:00；沒有到期日就用空字串。
         只有使用者明確要清掉到期日時，clearDueAt 才為 true。
         若只是詢問或討論，actions 請回傳空陣列。
@@ -38,7 +44,10 @@ enum TaskAssistantPrompts {
         let lines = tasks.map { task in
             let due = task.dueAt.map { GrokDateParser.string(from: $0) } ?? ""
             let tags = task.tags.isEmpty ? "無標籤" : task.tagsText
-            return "- id=\(task.id.uuidString)｜[\(task.isDone ? "已完成" : "進行中")] \(task.title)｜優先\(task.priority.rawValue)｜dueAt=\(due.isEmpty ? "無" : due)｜標籤=\(tags)｜\(task.notes.isEmpty ? "無備註" : task.notes)"
+            let subtasks = task.subtasks.isEmpty
+                ? "無子任務"
+                : task.subtasks.map { "id=\($0.id.uuidString)｜\($0.isDone ? "已完成" : "未完成")｜\($0.title)" }.joined(separator: "、")
+            return "- id=\(task.id.uuidString)｜[\(task.isDone ? "已完成" : "進行中")] \(task.title)｜優先\(task.priority.rawValue)｜dueAt=\(due.isEmpty ? "無" : due)｜標籤=\(tags)｜子任務=\(subtasks)｜\(task.notes.isEmpty ? "無備註" : task.notes)"
         }
         let list = lines.isEmpty ? "（目前沒有任務）" : lines.joined(separator: "\n")
         return """
@@ -57,6 +66,7 @@ enum TaskAssistantPrompts {
         備註：\(task.notes.isEmpty ? "無" : task.notes)
         優先順序：\(task.priority.title)
         標籤：\(task.tags.isEmpty ? "無" : task.tagsText)
+        子任務：\(task.subtasks.isEmpty ? "無" : task.subtasks.map { "\($0.isDone ? "已完成" : "未完成") \($0.title)" }.joined(separator: "、"))
         到期日：\(task.dueDateText ?? "未設定")
         狀態：\(task.isDone ? "已完成" : "進行中")
         """
@@ -90,9 +100,26 @@ enum TaskAssistantPrompts {
             "priority": ["type": "string", "enum": ["low", "medium", "high"]],
             "dueAt": ["type": "string"],
             "isDone": ["type": "boolean"],
-            "clearDueAt": ["type": "boolean"]
+            "clearDueAt": ["type": "boolean"],
+            "tags": [
+                "type": "array",
+                "items": ["type": "string"]
+            ],
+            "subtasks": [
+                "type": "array",
+                "items": [
+                    "type": "object",
+                    "properties": [
+                        "id": ["type": "string"],
+                        "title": ["type": "string"],
+                        "isDone": ["type": "boolean"]
+                    ],
+                    "required": ["id", "title", "isDone"],
+                    "additionalProperties": false
+                ]
+            ]
         ],
-        "required": ["type", "id", "title", "notes", "priority", "dueAt", "isDone", "clearDueAt"],
+        "required": ["type", "id", "title", "notes", "priority", "dueAt", "isDone", "clearDueAt", "tags", "subtasks"],
         "additionalProperties": false
     ]
 
@@ -143,6 +170,8 @@ enum TaskAssistantJSON {
 struct TaskAssistantClient {
     private let grok = GrokClient()
     private let gemini = GeminiClient()
+    private let openai = OpenAIClient()
+    private let claude = ClaudeClient()
 
     func assistantReply(
         provider: AIProvider,
@@ -155,6 +184,10 @@ struct TaskAssistantClient {
             return try await grok.assistantReply(apiKey: apiKey, prompt: prompt, tasks: tasks)
         case .gemini:
             return try await gemini.assistantReply(apiKey: apiKey, prompt: prompt, tasks: tasks)
+        case .openai:
+            return try await openai.assistantReply(apiKey: apiKey, prompt: prompt, tasks: tasks)
+        case .claude:
+            return try await claude.assistantReply(apiKey: apiKey, prompt: prompt, tasks: tasks)
         }
     }
 
@@ -164,6 +197,10 @@ struct TaskAssistantClient {
             return try await grok.breakdown(apiKey: apiKey, task: task)
         case .gemini:
             return try await gemini.breakdown(apiKey: apiKey, task: task)
+        case .openai:
+            return try await openai.breakdown(apiKey: apiKey, task: task)
+        case .claude:
+            return try await claude.breakdown(apiKey: apiKey, task: task)
         }
     }
 
@@ -178,6 +215,10 @@ struct TaskAssistantClient {
             return try await grok.enrichDraft(apiKey: apiKey, title: title, notes: notes)
         case .gemini:
             return try await gemini.enrichDraft(apiKey: apiKey, title: title, notes: notes)
+        case .openai:
+            return try await openai.enrichDraft(apiKey: apiKey, title: title, notes: notes)
+        case .claude:
+            return try await claude.enrichDraft(apiKey: apiKey, title: title, notes: notes)
         }
     }
 }

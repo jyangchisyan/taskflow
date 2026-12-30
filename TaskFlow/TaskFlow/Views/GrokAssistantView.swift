@@ -96,7 +96,7 @@ struct GrokAssistantView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("尚未設定 API 金鑰")
                 .font(.headline)
-            Text("到設定頁貼上 \(provider == .gemini ? "GEMINI_API_KEY" : "XAI_API_KEY") 後，就能讓 \(provider.title) 讀取任務並提出建議。")
+            Text("到設定頁貼上 \(provider.keyName) 後，就能讓 \(provider.title) 讀取任務並提出建議。")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
@@ -166,6 +166,13 @@ struct GrokAssistantView: View {
             parts.append("清除到期日")
         } else if let dueAt = action.parsedDueAt {
             parts.append("到期 " + TaskDateFormat.due.string(from: dueAt))
+        }
+        if !action.tags.isEmpty {
+            parts.append("標籤 " + TaskTags.display(action.tags))
+        }
+        if !action.subtasks.isEmpty {
+            let done = action.subtasks.filter(\.isDone).count
+            parts.append("子任務 \(done)/\(action.subtasks.count)")
         }
         return parts.joined(separator: " · ")
     }
@@ -247,7 +254,11 @@ struct GrokAssistantView: View {
                 priority: "medium",
                 dueAt: "",
                 isDone: false,
-                clearDueAt: false
+                clearDueAt: false,
+                tags: ["UI測試"],
+                subtasks: [
+                    GrokTaskSubtask(title: "UI測試子任務")
+                ]
             )
         ]
 
@@ -261,7 +272,11 @@ struct GrokAssistantView: View {
                     priority: task.priority.rawValue,
                     dueAt: "",
                     isDone: true,
-                    clearDueAt: false
+                    clearDueAt: false,
+                    tags: ["已修改"],
+                    subtasks: [
+                        GrokTaskSubtask(title: "已修改子任務", isDone: true)
+                    ]
                 )
             )
         }
@@ -276,7 +291,11 @@ struct GrokAssistantView: View {
                     priority: task.priority.rawValue,
                     dueAt: "",
                     isDone: task.isDone,
-                    clearDueAt: false
+                    clearDueAt: false,
+                    tags: task.tags,
+                    subtasks: task.subtasks.map {
+                        GrokTaskSubtask(id: $0.id.uuidString, title: $0.title, isDone: $0.isDone)
+                    }
                 )
             )
         }

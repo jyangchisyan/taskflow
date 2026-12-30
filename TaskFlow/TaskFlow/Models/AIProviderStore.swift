@@ -4,6 +4,8 @@ import Observation
 enum AIProvider: String, CaseIterable, Identifiable {
     case grok
     case gemini
+    case openai
+    case claude
 
     var id: String { rawValue }
 
@@ -11,14 +13,22 @@ enum AIProvider: String, CaseIterable, Identifiable {
         switch self {
         case .grok: return "Grok"
         case .gemini: return "Gemini"
+        case .openai: return "OpenAI"
+        case .claude: return "Claude"
+        }
+    }
+
+    var keyName: String {
+        switch self {
+        case .grok: return "XAI_API_KEY"
+        case .gemini: return "GEMINI_API_KEY"
+        case .openai: return "OPENAI_API_KEY"
+        case .claude: return "ANTHROPIC_API_KEY"
         }
     }
 
     var missingKeyMessage: String {
-        switch self {
-        case .grok: return "請先在設定頁貼上 XAI_API_KEY。"
-        case .gemini: return "請先在設定頁貼上 GEMINI_API_KEY。"
-        }
+        "請先在設定頁貼上 \(keyName)。"
     }
 
     var uiTestingSkipReply: String {

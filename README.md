@@ -2,7 +2,7 @@
 
 這是一個 SwiftUI 任務管理 App，並附上 Appium XCUITest 自動化測試。可用 iOS 模擬器或實體 iPhone 執行。
 
-開啟 App 後即可直接使用，不需要帳號或密碼。若要讓任務與 AI 連動，在設定頁選擇 Grok 或 Gemini，並貼上對應的 `XAI_API_KEY` 或 `GEMINI_API_KEY`。
+開啟 App 後即可直接使用，不需要帳號或密碼。若要讓任務與 AI 連動，在設定頁選擇 Grok、Gemini、OpenAI 或 Claude，並貼上對應的 `XAI_API_KEY`、`GEMINI_API_KEY`、`OPENAI_API_KEY` 或 `ANTHROPIC_API_KEY`。
 
 公開專案：[github.com/jyangchisyan/taskflow](https://github.com/jyangchisyan/taskflow)
 
@@ -30,20 +30,28 @@
 18. 任務列表可右滑切換完成狀態：右滑一次標為已完成，再右滑一次回到未完成。
 19. 新增 MIT License。
 20. 新增 Google Gemini API。設定頁可選擇 Grok 或 Gemini，Gemini 金鑰另外存在 Keychain。「AI 服務」放在「資料」下方。
+21. JSON 任務變更新增 `tags` 欄位，套用後可把標籤寫進新增或修改的任務。
+22. 任務可新增子任務；詳情頁可勾選、刪除，列表會顯示完成進度。
+23. JSON 任務變更新增 `subtasks` 欄位，套用後 AI 可新增、修改、完成或拿掉子任務。
+24. 把含子任務與 JSON 子任務欄位的版本安裝到實體 iPhone，並保留原本的任務與 Keychain 金鑰。
+25. 新增 OpenAI 與 Claude API。設定頁可選擇這兩個服務，金鑰另外存在 Keychain。
+26. 任務與子任務可自由排列順序。排序選單可選「手動排序」，詳情頁可排列子任務。
 
 ## 功能
 
 - 啟動後直接進入任務列表；「任務」標題固定在摘要與篩選列上方，清單捲動時標題不跟著移動
 - 新增、完成、篩選、排序、查看任務；列表可右滑切換完成狀態，左滑刪除，也可從詳情頁刪除
-- 排序圖示可依最新建立、優先順序高到低、低到高，或到期日近到遠、遠到近排列；選擇會記住，重開 App 後仍使用上次的排序
+- 排序圖示可依最新建立、手動排序、優先順序高到低、低到高，或到期日近到遠、遠到近排列；選擇會記住，重開 App 後仍使用上次的排序
+- 手動排序時可拖曳任務調整順序；任務詳情可排列子任務。順序會保存，重開 App 後仍在
 - 新增任務時可設定到期日期與時間，列表與詳情會標明到期日
 - 新增任務時可填標籤，多個標籤用頓號或逗號分隔；列表與詳情會顯示，詳情頁可再修改
+- 任務詳情可新增子任務、勾選完成、刪除或排列順序；列表會顯示子任務進度
 - 標籤圖示可勾選要顯示的標籤；勾選後只列出帶有那些標籤的任務，選擇會記住
-- 設定頁的「AI 服務」在「資料」下方，可選擇 Grok 或 Gemini。助理、補完備註與拆解任務會使用目前選擇的服務
-- 用助理依目前任務給建議；助理會讀到標籤。回覆使用 JSON，按「套用變更」後可新增、修改、刪除任務
+- 設定頁的「AI 服務」在「資料」下方，可選擇 Grok、Gemini、OpenAI 或 Claude。助理、補完備註與拆解任務會使用目前選擇的服務
+- 用助理依目前任務給建議；助理會讀到標籤與子任務。回覆使用 JSON，按「套用變更」後可新增、修改、刪除任務，並寫入標籤與子任務
 - 新增任務時可用目前選擇的 AI 補完備註與優先順序
-- 任務詳情頁可請目前選擇的 AI 拆解步驟，並把步驟加入任務列表
-- 在設定頁查看任務數量、把任務清單匯出成 Markdown、把 Grok 與 Gemini API 金鑰分別存進 Keychain，以及查看 App 資訊
+- 任務詳情頁可請目前選擇的 AI 拆解步驟，並把步驟加入該任務的子任務
+- 在設定頁查看任務數量、把任務清單匯出成 Markdown、把 Grok、Gemini、OpenAI 與 Claude API 金鑰分別存進 Keychain，以及查看 App 資訊
 - 每個主要元件都有穩定的 `accessibilityIdentifier`，方便 Appium 定位
 
 ## 環境需求
@@ -73,12 +81,16 @@ TaskFlow/TaskFlow/Networking/GrokClient.swift
                                        Grok Responses API 與 JSON schema
 TaskFlow/TaskFlow/Networking/GeminiClient.swift
                                        Gemini Interactions API 與 JSON schema
+TaskFlow/TaskFlow/Networking/OpenAIClient.swift
+                                       OpenAI Responses API 與 JSON schema
+TaskFlow/TaskFlow/Networking/ClaudeClient.swift
+                                       Claude Messages API 與 JSON schema
 TaskFlow/TaskFlow/Networking/TaskAssistantSupport.swift
-                                       Grok 與 Gemini 共用的提示與 JSON schema
+                                       各 AI 服務共用的提示與 JSON schema
 TaskFlow/TaskFlow/Support/KeychainStore.swift
                                        Keychain 讀寫
 TaskFlow/TaskFlow/Models/APIKeyStore.swift
-                                       Grok 與 Gemini API 金鑰狀態
+                                       Grok、Gemini、OpenAI 與 Claude API 金鑰狀態
 TaskFlow/TaskFlow/Models/AIProviderStore.swift
                                        目前選擇的 AI 服務
 TaskFlow/TaskFlow/Views/GrokAssistantView.swift
@@ -101,6 +113,8 @@ appium-tests/test/specs/launch.spec.js 啟動測試
 appium-tests/test/specs/tasks.spec.js  任務流程測試
 appium-tests/test/specs/grok.spec.js   Grok 畫面與 JSON 變更測試
 appium-tests/test/specs/gemini.spec.js Gemini 金鑰與服務選擇測試
+appium-tests/test/specs/openai.spec.js OpenAI 金鑰與服務選擇測試
+appium-tests/test/specs/claude.spec.js Claude 金鑰與服務選擇測試
 scripts/build.sh                       編譯模擬器版本
 scripts/test.sh                        編譯、啟動模擬器並跑測試
 ```
@@ -174,7 +188,7 @@ xcrun devicectl device process launch --device <DEVICE_UDID> \
 1. 編譯 `TaskFlow.app`
 2. 啟動 iPhone 17 / iOS 26.2 模擬器
 3. 啟動 Appium
-4. 以 `-UITesting -ResetState` 啟動 App，並執行啟動、任務流程、Grok 與 Gemini 測試
+4. 以 `-UITesting -ResetState` 啟動 App，並執行啟動、任務流程、Grok、Gemini、OpenAI 與 Claude 測試
 
 只重跑模擬器測試（App 已編譯完成時）：
 
@@ -218,6 +232,28 @@ npx wdio run ./wdio.conf.js
 
 選擇 Gemini 後，任務列表的助理、新增任務的補完備註，以及任務詳情的拆解，都會改呼叫 Gemini。JSON 任務變更的格式與 Grok 相同。
 
+## 串接 OpenAI API
+
+1. 到 [OpenAI API keys](https://platform.openai.com/api-keys) 建立 API 金鑰
+2. 打開 TaskFlow 設定頁，在「資料」下方的「AI 服務」選擇 OpenAI
+3. 貼上 `OPENAI_API_KEY` 並儲存
+4. 金鑰會存在本機 Keychain，帳號與其他服務的金鑰分開，不會寫進 UserDefaults、程式碼或 Git
+
+模擬器裡的 App 不會自動讀到 Mac 終端機的環境變數。請在設定頁貼上金鑰。App 會呼叫 `https://api.openai.com/v1/responses`，模型為 `gpt-6.3-astra`，並要求結構化 JSON 回覆。請求使用 `Authorization: Bearer`，並設定 `store: false`。
+
+選擇 OpenAI 後，任務列表的助理、新增任務的補完備註，以及任務詳情的拆解，都會改呼叫 OpenAI。JSON 任務變更的格式與 Grok 相同。
+
+## 串接 Claude API
+
+1. 到 [Claude Console](https://platform.claude.com) 建立 API 金鑰
+2. 打開 TaskFlow 設定頁，在「資料」下方的「AI 服務」選擇 Claude
+3. 貼上 `ANTHROPIC_API_KEY` 並儲存
+4. 金鑰會存在本機 Keychain，帳號與其他服務的金鑰分開，不會寫進 UserDefaults、程式碼或 Git
+
+模擬器裡的 App 不會自動讀到 Mac 終端機的環境變數。請在設定頁貼上金鑰。App 會呼叫 `https://api.anthropic.com/v1/messages`，模型為 `claude-opus-5-6`，並要求結構化 JSON 回覆。請求使用 `Authorization: Bearer` 與 `anthropic-version: 2026-10-21`。
+
+選擇 Claude 後，任務列表的助理、新增任務的補完備註，以及任務詳情的拆解，都會改呼叫 Claude。JSON 任務變更的格式與 Grok 相同。
+
 ## 任務列表
 
 「任務」是列表上方的固定標題。標籤與排序圖示和這個標題在同一列右側。往下滑時，只有任務清單移動，標題、摘要與篩選列留在原處。
@@ -229,12 +265,13 @@ npx wdio run ./wdio.conf.js
 「任務」標題右側的上下箭頭會打開排序選單：
 
 - 最新建立
+- 手動排序
 - 優先：高到低
 - 優先：低到高
 - 到期日：近到遠
 - 到期日：遠到近
 
-排序只改變目前畫面的顯示順序，不會改寫已儲存的任務。依到期日排序時，沒有到期日的任務排在後面。選擇會存在本機，重開 App 後仍使用上次的排序。
+最新建立、優先順序與到期日排序只改變目前畫面的顯示順序。依到期日排序時，沒有到期日的任務排在後面。選擇「手動排序」後，可拖曳列表右側把手調整任務順序；按「完成」後仍維持這個順序。手動順序會保存，重開 App 後仍在。選擇會存在本機，重開 App 後仍使用上次的排序。
 
 ## 到期日
 
@@ -245,6 +282,12 @@ npx wdio run ./wdio.conf.js
 新增任務或打開詳情時，可填標籤。多個標籤用頓號、逗號或半形逗號分隔，例如 `工作、重要`。空白與重複標籤會去掉。列表與詳情會顯示標籤，詳情頁修改後會直接儲存。
 
 「任務」標題右側的標籤圖示會列出目前任務用到的標籤。勾選一個或多個標籤後，列表只顯示帶有其中任一標籤的任務；沒有標籤的任務會先隱藏。按「顯示全部標籤」可取消勾選。選擇會存在本機，重開 App 後仍使用上次的標籤篩選。
+
+## 子任務
+
+打開任務詳情後，可在「子任務」新增步驟。點圓圈可切換完成狀態，向左滑可刪除。有兩筆以上子任務時，可按「排列子任務」，再拖曳右側把手調整順序。列表會顯示 `子任務 已完成數/總數`。刪除主任務時，底下的子任務也會一起刪除。舊資料沒有子任務欄位時，仍可正常讀取。子任務順序會保存。
+
+任務詳情的 AI 拆解會提出較小步驟。按「把拆解步驟加入子任務」後，這些步驟會成為該任務的子任務。
 
 ## Grok 助理與 JSON 任務變更
 
@@ -262,7 +305,11 @@ npx wdio run ./wdio.conf.js
       "priority": "medium",
       "dueAt": "2026-12-29T18:00:00+08:00",
       "isDone": false,
-      "clearDueAt": false
+      "clearDueAt": false,
+      "tags": ["工作"],
+      "subtasks": [
+        {"id": "", "title": "整理決議", "isDone": false}
+      ]
     },
     {
       "type": "update",
@@ -272,7 +319,11 @@ npx wdio run ./wdio.conf.js
       "priority": "high",
       "dueAt": "",
       "isDone": true,
-      "clearDueAt": false
+      "clearDueAt": false,
+      "tags": ["設計"],
+      "subtasks": [
+        {"id": "子任務 UUID", "title": "確認首頁", "isDone": true}
+      ]
     },
     {
       "type": "delete",
@@ -282,7 +333,9 @@ npx wdio run ./wdio.conf.js
       "priority": "low",
       "dueAt": "",
       "isDone": true,
-      "clearDueAt": false
+      "clearDueAt": false,
+      "tags": ["生活"],
+      "subtasks": []
     }
   ]
 }
@@ -297,12 +350,14 @@ npx wdio run ./wdio.conf.js
 - `title`、`notes`、`priority`、`isDone`：新增或修改後的內容
 - `dueAt`：ISO8601 到期時間；沒有到期日就用空字串
 - `clearDueAt`：只有要清掉既有到期日時才是 `true`
+- `tags`：字串陣列，例如 `["工作","重要"]`；沒有標籤就用空陣列。新增與修改會寫入這些標籤
+- `subtasks`：子任務陣列。每筆有 `id`、`title`、`isDone`。新增子任務時 `id` 用空字串；修改既有子任務時填該子任務 UUID。沒有子任務就用空陣列。新增與修改會用這份清單取代該任務的子任務
 
 助理畫面會列出「JSON 任務變更」。按下「套用變更」後，App 才會新增、修改或刪除任務。修改與刪除優先用任務 UUID 對應；若沒對到，才用完全相同的標題。
 
-助理讀目前任務時會看到每筆任務的標籤。JSON 動作本身不包含標籤：新增的任務沒有標籤，修改既有任務時會保留原本的標籤。
+助理讀目前任務時會看到每筆任務的標籤與子任務，以及子任務 UUID。修改時若不改標籤或子任務，請把該任務目前的標籤填回 `tags`，並把目前的子任務填回 `subtasks`。
 
-新增任務頁的補完備註按鈕，以及任務詳情的拆解按鈕，會顯示目前選擇的服務名稱。補完會更新備註與優先順序。拆解會提出較小步驟，確認後可加入任務列表。拆解時也會帶上該任務的標籤。
+新增任務頁的補完備註按鈕，以及任務詳情的拆解按鈕，會顯示目前選擇的服務名稱。補完會更新備註與優先順序。拆解會提出較小步驟，確認後可加入該任務的子任務。拆解時也會帶上該任務的標籤與既有子任務。
 
 UI 測試帶 `-UITesting` 時不會真的打 API。一般提問會得到略過 API 的回覆；若提問包含「更新任務列表」，測試模式會準備固定的 JSON 新增、修改、刪除動作，方便驗證套用流程。
 
@@ -310,7 +365,7 @@ UI 測試帶 `-UITesting` 時不會真的打 API。一般提問會得到略過 A
 
 1. 打開設定頁
 2. 在「資料」按「匯出 Markdown」
-3. 預覽內容包含標題、完成狀態、優先順序、到期日、標籤與備註
+3. 預覽內容包含標題、完成狀態、優先順序、到期日、標籤、備註與子任務
 4. 可按「複製」，或用分享按鈕把 `TaskFlow-tasks.md` 存到檔案、傳到其他 App
 
 Markdown 會分成「進行中」與「已完成」兩段，例如：
@@ -328,6 +383,8 @@ Markdown 會分成「進行中」與「已完成」兩段，例如：
   - 到期：12月29日 18:00
   - 標籤：工作、文件
   - 備註：寫進 Markdown
+  - 子任務：
+    - [ ] 整理大綱
 
 ## 已完成
 
@@ -341,21 +398,30 @@ Markdown 會分成「進行中」與「已完成」兩段，例如：
 - 新增任務
 - 新增任務時設定到期日，並在列表與詳情顯示
 - 新增任務時填標籤，並在列表與詳情顯示
+- 在任務詳情新增子任務，勾選完成後列表顯示進度
 - 用標籤圖示勾選要顯示的標籤任務
 - 完成任務與篩選
 - 在任務列表右滑切換完成與未完成
 - 從詳情頁刪除任務
 - 在任務列表左滑刪除任務
 - 用排序圖示依優先順序與到期日排列任務
+- 手動排列任務順序，重開 App 後仍維持
+- 在任務詳情排列子任務順序
 - 設定頁顯示任務數量
 - 設定頁可把任務清單匯出成 Markdown
 - 開啟 Grok 助理畫面
 - UI 測試模式下送出提問會得到略過 API 的回覆
-- UI 測試模式下可用 JSON 變更新增、修改、刪除任務
+- UI 測試模式下可用 JSON 變更新增、修改、刪除任務，並寫入標籤與子任務
 - 設定頁的 Grok API 金鑰存在 Keychain，重開 App 後仍在；若原本已有金鑰，測試不會覆寫或清除它
 - 設定頁顯示 Gemini API 金鑰狀態
 - 設定頁的 Gemini API 金鑰存在 Keychain，重開 App 後仍在；若原本已有金鑰，測試不會覆寫或清除它
 - 選擇 Gemini 後，UI 測試模式會略過 Gemini API
+- 設定頁顯示 OpenAI API 金鑰狀態
+- 設定頁的 OpenAI API 金鑰存在 Keychain，重開 App 後仍在；若原本已有金鑰，測試不會覆寫或清除它
+- 選擇 OpenAI 後，UI 測試模式會略過 OpenAI API
+- 設定頁顯示 Claude API 金鑰狀態
+- 設定頁的 Claude API 金鑰存在 Keychain，重開 App 後仍在；若原本已有金鑰，測試不會覆寫或清除它
+- 選擇 Claude 後，UI 測試模式會略過 Claude API
 
 ## 常用指令
 
@@ -384,7 +450,7 @@ Appium 負責在 iPhone 上自動操作 TaskFlow：找按鈕、輸入文字、�
 Appium 本身不直接畫 UI。它透過 **XCUITest driver** 跟 iOS 溝通。真正在手機上點擊的是 Apple 的 UI 測試框架；Appium 把它包成 WebDriver 指令。
 
 ```text
-測試腳本 (launch.spec.js / tasks.spec.js / grok.spec.js / gemini.spec.js)
+測試腳本 (launch.spec.js / tasks.spec.js / grok.spec.js / gemini.spec.js / openai.spec.js / claude.spec.js)
         ↓
 WebdriverIO  (wdio.conf.js)
         ↓
@@ -447,15 +513,26 @@ Button {
 
 - `tasks.add`
 - `tasks.sort`
+- `tasks.sort.manual`
+- `tasks.reorder`
+- `tasks.reorderDone`
 - `tasks.tagFilter`
 - `addTask.save`
 - `addTask.tags`
 - `detail.tags`
+- `detail.subtaskTitle`
+- `detail.addSubtask`
+- `detail.reorderSubtasks`
+- `detail.keyboardDone`
+- `detail.subtask.<uuid>.toggle`
 - `settings.taskCount`
 - `settings.provider.grok`
 - `settings.provider.gemini`
+- `settings.provider.openai`
+- `settings.provider.claude`
 - `settings.keyStatus`
 - `settings.geminiKeyStatus`
+- `settings.keyboardDone`
 - `tasks.row.<uuid>.toggle`
 - `tasks.row.<uuid>.swipeToggle`
 - `tasks.row.<uuid>.delete`
@@ -473,8 +550,8 @@ static func toggle(_ id: UUID) -> String { "tasks.row.\(id.uuidString).toggle" }
 
 自動化最怕上次留下的任務還在。這個範例用兩個 launch argument：
 
-- `-ResetState`：清掉任務資料、記住的排序、標籤篩選與 AI 服務選擇，不會刪除 Keychain 裡的 Grok 或 Gemini API 金鑰
-- `-UITesting`：關掉動畫，讓畫面切換更穩定，並略過真正的 Grok 與 Gemini API 呼叫
+- `-ResetState`：清掉任務資料、記住的排序、標籤篩選與 AI 服務選擇，不會刪除 Keychain 裡的 Grok、Gemini、OpenAI 或 Claude API 金鑰
+- `-UITesting`：關掉動畫，讓畫面切換更穩定，並略過真正的 Grok、Gemini、OpenAI 與 Claude API 呼叫
 
 App 端在 `LaunchConfiguration.swift` 讀這些參數。測試端每次案例前重開 App：
 
@@ -594,17 +671,20 @@ XCUITest driver 要先編譯 WebDriverAgent。之後同一台機器會快很多�
 測試對任務列做較長的向右拖曳，確認滑動本身會切換完成狀態。若只露出按鈕，再點 `tasks.row.<uuid>.swipeToggle`。
 
 **排序選單用識別碼選項**  
-排序按鈕是 `tasks.sort`。選項識別碼是 `tasks.sort.priorityHigh`、`tasks.sort.priorityLow`、`tasks.sort.dueSoon`、`tasks.sort.dueLate`。
+排序按鈕是 `tasks.sort`。選項識別碼是 `tasks.sort.manual`、`tasks.sort.priorityHigh`、`tasks.sort.priorityLow`、`tasks.sort.dueSoon`、`tasks.sort.dueLate`。手動排序時，完成排列是 `tasks.reorderDone`。
 
 **標籤篩選用勾選**  
 標籤按鈕是 `tasks.tagFilter`。選項識別碼是 `tasks.tagFilter.<標籤>`，例如 `tasks.tagFilter.工作`。取消勾選用 `tasks.tagFilter.clear`。
 
-**Grok 與 Gemini 測試預設不打真的 API**  
+**子任務在詳情頁操作**  
+新增欄位是 `detail.subtaskTitle`，加入按鈕是 `detail.addSubtask`。勾選用 `detail.subtask.<uuid>.toggle`。排列子任務是 `detail.reorderSubtasks`。列表進度是 `tasks.row.<uuid>.subtasks`。
+
+**Grok、Gemini、OpenAI 與 Claude 測試預設不打真的 API**  
 `wdio.conf.js` 會帶 `-UITesting`。要驗證真實回覆時，需重開 App 且不要帶 `-UITesting`、`-ResetState`，並使用 `noReset: true`，以免清掉 Keychain 金鑰。
 
 ## 9. 建議練習順序
 
-1. 跑 `./scripts/test.sh`，看 21 項測試怎麼過
+1. 跑 `./scripts/test.sh`，看 30 項測試怎麼過
 2. 打開 `launch.spec.js`，對照畫面上的 `tasks.add`、`tasks.summary`
 3. 改一個斷言，例如把摘要文字改成錯的字，看測試如何失敗
 4. 在 `tasks.spec.js` 加一條新測試：新增任務後，用 `tasks.filter.active` 確認它還在未完成列表

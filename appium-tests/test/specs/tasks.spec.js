@@ -9,6 +9,7 @@ const {
   openSheet,
   fillField,
   hideKeyboardIfNeeded,
+  dismissKeyboardDone,
   resetApp,
   addTask,
   findTaskTitle,
@@ -39,6 +40,38 @@ describe('Tasks', () => {
 
     await expect(await findTaskTitle('撰寫 Appium 測試')).toBeDisplayed();
     await expect(await byId('tasks.summary')).toHaveText('未完成 1 項 · 已完成 0 項');
+  });
+
+  it('adds and completes a subtask', async () => {
+    await addTask({ title: '準備簡報' });
+    await openTask('準備簡報');
+
+    await scrollUntilVisible('detail.subtaskTitle');
+    await fillField('detail.subtaskTitle', '整理大綱');
+    await dismissKeyboardDone('detail.keyboardDone');
+    await scrollUntilVisible('detail.addSubtask');
+    await clickId('detail.addSubtask');
+
+    const subtaskTitle = await $(
+      '-ios predicate string:name BEGINSWITH "detail.subtask." AND name ENDSWITH ".title" AND label == "整理大綱"'
+    );
+    await subtaskTitle.waitForExist({ timeout: 8000 });
+    await expect(await waitForId('detail.subtaskProgress')).toHaveText('子任務 0/1');
+    const subtaskName = await subtaskTitle.getAttribute('name');
+    const subtaskId = subtaskName.replace('detail.subtask.', '').replace('.title', '');
+
+    await scrollUntilVisible(`detail.subtask.${subtaskId}.toggle`);
+    await clickId(`detail.subtask.${subtaskId}.toggle`);
+    await expect(await waitForId('detail.subtaskProgress')).toHaveText('子任務 1/1');
+
+    const back = await $('-ios predicate string:type == "XCUIElementTypeButton" AND (label == "任務" OR name == "任務")');
+    await back.waitForDisplayed({ timeout: 8000 });
+    await back.click();
+    await waitForVisibleId('tasks.add');
+
+    const title = await findTaskTitle('準備簡報');
+    const taskId = (await title.getAttribute('name')).replace('tasks.row.', '').replace('.title', '');
+    await expect(await waitForVisibleId(`tasks.row.${taskId}.subtasks`)).toHaveText('子任務 1/1');
   });
 
   it('saves tags and shows them on the task', async () => {
@@ -77,6 +110,7 @@ describe('Tasks', () => {
     await expect(listDueDate).toHaveText(expect.stringMatching(/到期/));
 
     await openTask('繳交報告');
+    await scrollUntilVisible('detail.dueDate');
     await expect(await byId('detail.dueDate')).toHaveText(expect.stringMatching(/到期/));
   });
 
@@ -120,6 +154,54 @@ describe('Tasks', () => {
     await expect(await findTaskTitle('工作任務')).toBeDisplayed();
     await expect(await findTaskTitle('生活任務')).toBeDisplayed();
     await expect(await findTaskTitle('無標籤任務')).toBeDisplayed();
+  });
+
+  it('reorders tasks manually and keeps the order after relaunch', async () => {
+    await addTask({ title: '第一筆任務' });
+    await addTask({ title: '第二筆任務' });
+    await expect(await visibleTaskTitles()).toEqual(['第二筆任務', '第一筆任務']);
+
+    await chooseSort('tasks.sort.manual');
+    await waitForVisibleId('tasks.reorderDone');
+    await dragTaskBelow('第二筆任務', '第一筆任務');
+    await expect(await visibleTaskTitles()).toEqual(['第一筆任務', '第二筆任務']);
+
+    await clickId('tasks.reorderDone');
+    await driver.execute('mobile: terminateApp', { bundleId: 'com.samueljiang.TaskFlow' });
+    await driver.execute('mobile: launchApp', {
+      bundleId: 'com.samueljiang.TaskFlow',
+      arguments: ['-UITesting']
+    });
+    await waitForVisibleId('tasks.add');
+    await expect(await visibleTaskTitles()).toEqual(['第一筆任務', '第二筆任務']);
+  });
+
+  it('reorders subtasks and keeps the order', async () => {
+    await addTask({ title: '排列子任務' });
+    await openTask('排列子任務');
+
+    await addDetailSubtask('先做這件');
+    await addDetailSubtask('再做這件');
+    await dismissKeyboardDone('detail.keyboardDone');
+    await waitForVisibleSubtaskTitle('先做這件');
+    await waitForVisibleSubtaskTitle('再做這件');
+    await expect(await visibleSubtaskTitles()).toEqual(['先做這件', '再做這件']);
+
+    await scrollUntilVisible('detail.reorderSubtasks');
+    await clickId('detail.reorderSubtasks');
+    await dragSubtaskBelow('先做這件', '再做這件');
+    await expect(await visibleSubtaskTitles()).toEqual(['再做這件', '先做這件']);
+
+    await clickId('detail.reorderSubtasks');
+    const back = await $('-ios predicate string:type == "XCUIElementTypeButton" AND (label == "任務" OR name == "任務")');
+    await back.waitForDisplayed({ timeout: 8000 });
+    await back.click();
+    await waitForVisibleId('tasks.add');
+
+    await openTask('排列子任務');
+    await waitForVisibleSubtaskTitle('再做這件');
+    await waitForVisibleSubtaskTitle('先做這件');
+    await expect(await visibleSubtaskTitles()).toEqual(['再做這件', '先做這件']);
   });
 
   it('sorts tasks by priority and due date', async () => {
@@ -194,6 +276,7 @@ describe('Tasks', () => {
     await expect(await byId('detail.title')).toHaveText('暫時任務');
     await expect(await byId('detail.notes')).toHaveText('稍後刪除');
 
+    await scrollUntilVisible('detail.delete');
     await clickId('detail.delete');
     const confirm = await $('-ios predicate string:label == "刪除"');
     await confirm.waitForDisplayed({ timeout: 8000 });
@@ -340,8 +423,92 @@ function sortLabel(optionId) {
     case 'tasks.sort.priorityLow': return '優先：低到高';
     case 'tasks.sort.dueSoon': return '到期日：近到遠';
     case 'tasks.sort.dueLate': return '到期日：遠到近';
+    case 'tasks.sort.manual': return '手動排序';
     default: return '最新建立';
   }
+}
+
+async function addDetailSubtask(title) {
+  await scrollUntilVisible('detail.subtaskTitle');
+  await fillField('detail.subtaskTitle', title);
+  await dismissKeyboardDone('detail.keyboardDone');
+  await hideKeyboardIfNeeded();
+  await scrollUntilVisible('detail.addSubtask');
+  await clickId('detail.addSubtask');
+  const subtaskTitle = await $(
+    `-ios predicate string:name BEGINSWITH "detail.subtask." AND name ENDSWITH ".title" AND label == "${title}"`
+  );
+  await subtaskTitle.waitForExist({ timeout: 8000 });
+}
+
+async function waitForVisibleSubtaskTitle(title) {
+  const selector =
+    `-ios predicate string:name BEGINSWITH "detail.subtask." AND name ENDSWITH ".title" AND label == "${title}"`;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const matches = await $$(selector);
+    for (const match of matches) {
+      if ((await match.getAttribute('visible')) === 'true' || (await match.getAttribute('visible')) === true) {
+        return match;
+      }
+    }
+    await driver.execute('mobile: swipe', { direction: 'up' });
+    await browser.pause(300);
+  }
+  const element = await $(selector);
+  await element.waitForDisplayed({ timeout: 8000 });
+  return element;
+}
+
+async function visibleSubtaskTitles() {
+  const titles = await $$(
+    '-ios predicate string:name BEGINSWITH "detail.subtask." AND name ENDSWITH ".title"'
+  );
+  const visible = [];
+  for (const title of titles) {
+    if ((await title.getAttribute('visible')) === 'true' || (await title.getAttribute('visible')) === true) {
+      visible.push({
+        text: await title.getText(),
+        y: (await title.getLocation()).y
+      });
+    }
+  }
+  return visible.sort((left, right) => left.y - right.y).map((item) => item.text);
+}
+
+async function dragTaskBelow(sourceTitle, targetTitle) {
+  await dragTitleBelow(
+    `-ios predicate string:name ENDSWITH ".title" AND name BEGINSWITH "tasks.row." AND label == "${sourceTitle}"`,
+    `-ios predicate string:name ENDSWITH ".title" AND name BEGINSWITH "tasks.row." AND label == "${targetTitle}"`
+  );
+}
+
+async function dragSubtaskBelow(sourceTitle, targetTitle) {
+  await dragTitleBelow(
+    `-ios predicate string:name BEGINSWITH "detail.subtask." AND name ENDSWITH ".title" AND label == "${sourceTitle}"`,
+    `-ios predicate string:name BEGINSWITH "detail.subtask." AND name ENDSWITH ".title" AND label == "${targetTitle}"`
+  );
+}
+
+async function dragTitleBelow(sourcePredicate, targetPredicate) {
+  const source = await $(sourcePredicate);
+  const target = await $(targetPredicate);
+  await source.waitForDisplayed({ timeout: 8000 });
+  await target.waitForDisplayed({ timeout: 8000 });
+
+  const sourceLocation = await source.getLocation();
+  const sourceSize = await source.getSize();
+  const targetLocation = await target.getLocation();
+  const targetSize = await target.getSize();
+  const window = await driver.getWindowRect();
+
+  await driver.execute('mobile: dragFromToForDuration', {
+    duration: 1.5,
+    fromX: Math.round(window.width - 28),
+    fromY: Math.round(sourceLocation.y + sourceSize.height / 2),
+    toX: Math.round(window.width - 28),
+    toY: Math.round(targetLocation.y + targetSize.height + 8)
+  });
+  await browser.pause(500);
 }
 
 async function visibleTaskTitles() {

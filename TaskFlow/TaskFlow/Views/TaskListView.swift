@@ -8,6 +8,7 @@ struct TaskListView: View {
     @State private var isPresentingSettings = false
     @State private var isPresentingGrok = false
     @State private var selectedTaskID: UUID?
+    @State private var editMode: EditMode = .inactive
 
     var body: some View {
         @Bindable var taskStore = taskStore
@@ -71,6 +72,11 @@ struct TaskListView: View {
             .navigationDestination(item: $selectedTaskID) { taskID in
                 TaskDetailView(taskID: taskID)
             }
+            .onChange(of: taskStore.sort) { _, newSort in
+                if newSort != .manual {
+                    editMode = .inactive
+                }
+            }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(AccessibilityID.Tasks.screen)
         }
@@ -106,12 +112,29 @@ struct TaskListView: View {
     }
 
     private var filterBar: some View {
-        HStack(spacing: 8) {
-            filterChips
-            Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                filterChips
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, editMode == .active ? 6 : 12)
+
+            if editMode == .active {
+                HStack {
+                    Text("拖曳右側把手可調整任務順序")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("完成") {
+                        editMode = .inactive
+                    }
+                    .accessibilityIdentifier(AccessibilityID.Tasks.reorderDone)
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 12)
+            }
         }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 12)
     }
 
     private var filterChips: some View {
@@ -169,11 +192,15 @@ struct TaskListView: View {
         .fixedSize()
     }
 
+    @ViewBuilder
     private var sortMenu: some View {
         Menu {
             ForEach(TaskSort.allCases) { option in
                 Button {
                     taskStore.setSort(option)
+                    if option == .manual {
+                        editMode = .active
+                    }
                 } label: {
                     if taskStore.sort == option {
                         Label(option.title, systemImage: "checkmark")
@@ -190,9 +217,24 @@ struct TaskListView: View {
                 .frame(width: 36, height: 36)
                 .background(Color(.secondarySystemGroupedBackground), in: Circle())
         }
-        .accessibilityIdentifier(AccessibilityID.Tasks.sort)
+                .accessibilityIdentifier(AccessibilityID.Tasks.sort)
         .accessibilityLabel("排序，\(taskStore.sort.title)")
         .fixedSize()
+
+        if taskStore.sort == .manual && editMode != .active {
+            Button {
+                editMode = .active
+            } label: {
+                Image(systemName: "line.3.horizontal")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.primary)
+                    .frame(width: 36, height: 36)
+                    .background(Color(.secondarySystemGroupedBackground), in: Circle())
+            }
+            .accessibilityIdentifier(AccessibilityID.Tasks.reorder)
+            .accessibilityLabel("排列任務")
+            .fixedSize()
+        }
     }
 
     @ViewBuilder
@@ -245,9 +287,14 @@ struct TaskListView: View {
                         .accessibilityLabel("刪除")
                     }
                 }
+                .onMove(perform: editMode == .active ? { source, destination in
+                    taskStore.moveVisibleTasks(from: source, to: destination)
+                } : nil)
+                .deleteDisabled(true)
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
+            .environment(\.editMode, editMode == .active ? $editMode : .constant(.inactive))
             .accessibilityIdentifier(AccessibilityID.Tasks.list)
         }
     }
@@ -343,6 +390,13 @@ private struct TaskRowView: View {
                             .lineLimit(1)
                             .accessibilityIdentifier(AccessibilityID.Tasks.tags(task.id))
                             .accessibilityLabel("標籤 \(task.tagsText)")
+                    }
+
+                    if let subtaskProgressText = task.subtaskProgressText {
+                        Text(subtaskProgressText)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier(AccessibilityID.Tasks.subtasks(task.id))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

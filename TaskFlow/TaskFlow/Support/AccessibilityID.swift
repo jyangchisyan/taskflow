@@ -14,6 +14,8 @@ enum AccessibilityID {
         static let filterActive = "tasks.filter.active"
         static let filterDone = "tasks.filter.done"
         static let sort = "tasks.sort"
+        static let reorderDone = "tasks.reorderDone"
+        static let reorder = "tasks.reorder"
         static let tagFilter = "tasks.tagFilter"
         static let tagFilterClear = "tasks.tagFilter.clear"
         static let tagFilterEmpty = "tasks.tagFilter.empty"
@@ -28,6 +30,7 @@ enum AccessibilityID {
         static func delete(_ id: UUID) -> String { "tasks.row.\(id.uuidString).delete" }
         static func swipeToggle(_ id: UUID) -> String { "tasks.row.\(id.uuidString).swipeToggle" }
         static func tags(_ id: UUID) -> String { "tasks.row.\(id.uuidString).tags" }
+        static func subtasks(_ id: UUID) -> String { "tasks.row.\(id.uuidString).subtasks" }
     }
 
     enum AddTask {
@@ -62,12 +65,24 @@ enum AccessibilityID {
         static let hasDueDate = "detail.hasDueDate"
         static let dueDate = "detail.dueDate"
         static let dueDatePicker = "detail.dueDatePicker"
+        static let subtasks = "detail.subtasks"
+        static let subtaskTitle = "detail.subtaskTitle"
+        static let addSubtask = "detail.addSubtask"
+        static let subtaskError = "detail.subtaskError"
+        static let subtaskProgress = "detail.subtaskProgress"
+        static let reorderSubtasks = "detail.reorderSubtasks"
+        static let keyboardDone = "detail.keyboardDone"
+
+        static func subtaskTitle(_ id: UUID) -> String { "detail.subtask.\(id.uuidString).title" }
+        static func subtaskToggle(_ id: UUID) -> String { "detail.subtask.\(id.uuidString).toggle" }
+        static func subtaskDelete(_ id: UUID) -> String { "detail.subtask.\(id.uuidString).delete" }
     }
 
     enum Settings {
         static let screen = "settings.screen"
         static let taskCount = "settings.taskCount"
         static let close = "settings.close"
+        static let keyboardDone = "settings.keyboardDone"
         static let about = "settings.about"
         static let apiKey = "settings.apiKey"
         static let saveKey = "settings.saveKey"
@@ -76,10 +91,20 @@ enum AccessibilityID {
         static let exportMarkdown = "settings.exportMarkdown"
         static let providerGrok = "settings.provider.grok"
         static let providerGemini = "settings.provider.gemini"
+        static let providerOpenAI = "settings.provider.openai"
+        static let providerClaude = "settings.provider.claude"
         static let geminiKeyStatus = "settings.geminiKeyStatus"
         static let geminiApiKey = "settings.geminiApiKey"
         static let saveGeminiKey = "settings.saveGeminiKey"
         static let clearGeminiKey = "settings.clearGeminiKey"
+        static let openAIKeyStatus = "settings.openAIKeyStatus"
+        static let openAIApiKey = "settings.openAIApiKey"
+        static let saveOpenAIKey = "settings.saveOpenAIKey"
+        static let clearOpenAIKey = "settings.clearOpenAIKey"
+        static let claudeKeyStatus = "settings.claudeKeyStatus"
+        static let claudeApiKey = "settings.claudeApiKey"
+        static let saveClaudeKey = "settings.saveClaudeKey"
+        static let clearClaudeKey = "settings.clearClaudeKey"
     }
 
     enum Export {

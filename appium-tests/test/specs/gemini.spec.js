@@ -5,8 +5,10 @@ const {
   clickId,
   openSheet,
   fillField,
+  sendAssistantPrompt,
   resetApp,
-  scrollUntilVisible
+  scrollUntilVisible,
+  dismissSettingsKeyboard
 } = require('../helpers/app');
 
 describe('Gemini', () => {
@@ -31,6 +33,7 @@ describe('Gemini', () => {
     if (!hadKey) {
       await scrollUntilVisible('settings.geminiApiKey');
       await fillField('settings.geminiApiKey', 'gemini-keychain-test-key');
+      await dismissSettingsKeyboard();
       await scrollUntilVisible('settings.saveGeminiKey');
       await clickId('settings.saveGeminiKey');
       await expect(await byId('settings.geminiKeyStatus')).toHaveText(expect.stringMatching(/已設定金鑰/));
@@ -63,8 +66,6 @@ describe('Gemini', () => {
 
     await openSheet('tasks.grok', 'grok.prompt');
     await expect(await byId('grok.testingHint')).toHaveText('UI 測試模式不會呼叫 Gemini API。');
-    await fillField('grok.prompt', '幫我排出今天先做哪幾件事');
-    await clickId('grok.send');
-    await expect(await waitForVisibleId('grok.reply')).toHaveText('UI 測試模式已略過 Gemini API。');
+    await expect(await sendAssistantPrompt('幫我排出今天先做哪幾件事')).toHaveText('UI 測試模式已略過 Gemini API。');
   });
 });

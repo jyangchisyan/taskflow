@@ -16,8 +16,23 @@ struct GrokAssistantReply: Codable, Equatable {
     var tasks: [GrokSuggestedTask]
 }
 
+struct GrokTaskSubtask: Codable, Equatable {
+    var id: String
+    var title: String
+    var isDone: Bool
+
+    init(id: String = "", title: String, isDone: Bool = false) {
+        self.id = id
+        self.title = title
+        self.isDone = isDone
+    }
+}
+
 struct GrokTaskAction: Codable, Equatable, Identifiable {
-    var id: String { [type, taskID, title, notes, priority, dueAt, String(isDone), String(clearDueAt)].joined(separator: "|") }
+    var id: String {
+        let subtaskText = subtasks.map { "\($0.id):\($0.title):\($0.isDone)" }.joined(separator: ",")
+        return [type, taskID, title, notes, priority, dueAt, String(isDone), String(clearDueAt), TaskTags.display(tags), subtaskText].joined(separator: "|")
+    }
 
     var type: String
     var taskID: String
@@ -27,6 +42,8 @@ struct GrokTaskAction: Codable, Equatable, Identifiable {
     var dueAt: String
     var isDone: Bool
     var clearDueAt: Bool
+    var tags: [String]
+    var subtasks: [GrokTaskSubtask]
 
     enum CodingKeys: String, CodingKey {
         case type
@@ -37,6 +54,46 @@ struct GrokTaskAction: Codable, Equatable, Identifiable {
         case dueAt
         case isDone
         case clearDueAt
+        case tags
+        case subtasks
+    }
+
+    init(
+        type: String,
+        taskID: String,
+        title: String,
+        notes: String,
+        priority: String,
+        dueAt: String,
+        isDone: Bool,
+        clearDueAt: Bool,
+        tags: [String] = [],
+        subtasks: [GrokTaskSubtask] = []
+    ) {
+        self.type = type
+        self.taskID = taskID
+        self.title = title
+        self.notes = notes
+        self.priority = priority
+        self.dueAt = dueAt
+        self.isDone = isDone
+        self.clearDueAt = clearDueAt
+        self.tags = TaskTags.normalized(tags)
+        self.subtasks = subtasks
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        type = try container.decode(String.self, forKey: .type)
+        taskID = try container.decode(String.self, forKey: .taskID)
+        title = try container.decode(String.self, forKey: .title)
+        notes = try container.decode(String.self, forKey: .notes)
+        priority = try container.decode(String.self, forKey: .priority)
+        dueAt = try container.decode(String.self, forKey: .dueAt)
+        isDone = try container.decode(Bool.self, forKey: .isDone)
+        clearDueAt = try container.decode(Bool.self, forKey: .clearDueAt)
+        tags = TaskTags.normalized(try container.decodeIfPresent([String].self, forKey: .tags) ?? [])
+        subtasks = try container.decodeIfPresent([GrokTaskSubtask].self, forKey: .subtasks) ?? []
     }
 
     var taskPriority: TaskPriority {

@@ -49,6 +49,12 @@ enum TaskMarkdownExporter {
             if !task.notes.isEmpty {
                 lines.append("  - 備註：\(escape(task.notes))")
             }
+            if !task.subtasks.isEmpty {
+                lines.append("  - 子任務：")
+                for subtask in task.subtasks {
+                    lines.append("    - [\(subtask.isDone ? "x" : " ")] \(escape(subtask.title))")
+                }
+            }
             lines.append("")
         }
 
