@@ -8,6 +8,7 @@ const {
   sendAssistantPrompt,
   resetApp,
   scrollUntilVisible,
+  scrollUntilVisibleByDistance,
   dismissSettingsKeyboard
 } = require('../helpers/app');
 
@@ -18,23 +19,23 @@ describe('OpenAI', () => {
 
   it('shows OpenAI API key status in settings', async () => {
     await openSheet('tasks.settings', 'settings.screen');
-    await scrollUntilVisible('settings.openAIKeyStatus');
+    await scrollUntilVisibleByDistance('settings.openAIKeyStatus');
     const status = await (await byId('settings.openAIKeyStatus')).getText();
     expect(status).toMatch(/已設定金鑰|尚未設定/);
-    await scrollUntilVisible('settings.openAIApiKey');
+    await scrollUntilVisibleByDistance('settings.openAIApiKey');
     await expect(await byId('settings.openAIApiKey')).toBeExisting();
   });
 
   it('keeps the OpenAI API key in Keychain after relaunch', async () => {
     await openSheet('tasks.settings', 'settings.screen');
-    await scrollUntilVisible('settings.openAIKeyStatus');
+    await scrollUntilVisibleByDistance('settings.openAIKeyStatus');
     const hadKey = /已設定金鑰/.test(await (await byId('settings.openAIKeyStatus')).getText());
 
     if (!hadKey) {
-      await scrollUntilVisible('settings.openAIApiKey');
+      await scrollUntilVisibleByDistance('settings.openAIApiKey');
       await fillField('settings.openAIApiKey', 'openai-keychain-test-key');
       await dismissSettingsKeyboard();
-      await scrollUntilVisible('settings.saveOpenAIKey');
+      await scrollUntilVisibleByDistance('settings.saveOpenAIKey');
       await clickId('settings.saveOpenAIKey');
       await expect(await byId('settings.openAIKeyStatus')).toHaveText(expect.stringMatching(/已設定金鑰/));
     }
@@ -47,11 +48,11 @@ describe('OpenAI', () => {
     await waitForVisibleId('tasks.add');
 
     await openSheet('tasks.settings', 'settings.screen');
-    await scrollUntilVisible('settings.openAIKeyStatus');
+    await scrollUntilVisibleByDistance('settings.openAIKeyStatus');
     await expect(await byId('settings.openAIKeyStatus')).toHaveText(expect.stringMatching(/已設定金鑰/));
 
     if (!hadKey) {
-      await scrollUntilVisible('settings.clearOpenAIKey');
+      await scrollUntilVisibleByDistance('settings.clearOpenAIKey');
       await clickId('settings.clearOpenAIKey');
       await expect(await byId('settings.openAIKeyStatus')).toHaveText(expect.stringMatching(/尚未設定/));
     }

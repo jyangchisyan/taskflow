@@ -151,8 +151,64 @@ async function dismissKeyboardDone(id) {
   }
 }
 
+async function keyboardStillShown() {
+  try {
+    return await driver.isKeyboardShown();
+  } catch {
+    return false;
+  }
+}
+
 async function dismissSettingsKeyboard() {
-  await dismissKeyboardDone('settings.keyboardDone');
+  if (!(await keyboardStillShown())) {
+    return;
+  }
+
+  const dismissTargets = [
+    'settings.keyStatus',
+    'settings.geminiKeyStatus',
+    'settings.openAIKeyStatus',
+    'settings.claudeKeyStatus',
+    'settings.taskCount',
+    'settings.screen'
+  ];
+  for (const id of dismissTargets) {
+    const matches = await matchingElements(id);
+    for (const match of matches) {
+      if (!isTruthyAttribute(await match.getAttribute('visible'))) {
+        continue;
+      }
+      try {
+        await match.click();
+        await browser.pause(300);
+        if (!(await keyboardStillShown())) {
+          return;
+        }
+      } catch {
+        // Try the next visible settings control.
+      }
+    }
+  }
+
+  try {
+    const title = await $('-ios predicate string:label == "設定" AND type == "XCUIElementTypeStaticText"');
+    if (await title.isExisting()) {
+      await title.click();
+      await browser.pause(300);
+      if (!(await keyboardStillShown())) {
+        return;
+      }
+    }
+  } catch {
+    // The navigation title is only a fallback dismiss target.
+  }
+
+  try {
+    await driver.hideKeyboard();
+    await browser.pause(300);
+  } catch {
+    // iOS simulators often cannot hide the keyboard through Appium.
+  }
 }
 
 async function scrollUntilVisible(id, attempts = 8) {
@@ -162,6 +218,68 @@ async function scrollUntilVisible(id, attempts = 8) {
     }
     await driver.execute('mobile: swipe', { direction: 'up' });
     await browser.pause(300);
+  }
+  return waitForVisibleId(id);
+}
+
+function sourceFrames(source, type) {
+  return [...source.matchAll(new RegExp(`<${type}[^>]*>`, 'g'))].map((match) => {
+    const text = match[0];
+    const number = (name) => Number((text.match(new RegExp(`${name}="([^"]*)"`)) || [])[1]);
+    return {
+      visible: (text.match(/visible="([^"]*)"/) || [])[1] || '',
+      x: number(' x'),
+      y: number(' y'),
+      width: number('width'),
+      height: number('height')
+    };
+  });
+}
+
+async function scrollSettingsByDistance(distance) {
+  const source = await driver.getPageSource();
+  const keyboard = sourceFrames(source, 'XCUIElementTypeKeyboard')
+    .find((item) => item.visible === 'true');
+  const keyboardTop = keyboard ? keyboard.y : Number.POSITIVE_INFINITY;
+  const sections = sourceFrames(source, 'XCUIElementTypeOther')
+    .filter((item) => (
+      item.visible === 'true'
+      && item.x < 0
+      && item.width >= 400
+      && item.height >= 180
+      && item.height <= 500
+    ))
+    .map((rect) => ({
+      rect,
+      startY: Math.floor(rect.y + rect.height * 0.75)
+    }))
+    .filter((item) => item.startY < keyboardTop - 8)
+    .sort((left, right) => right.rect.height - left.rect.height);
+  const target = sections[0];
+  if (!target) {
+    return false;
+  }
+
+  const element = await $(
+    `//XCUIElementTypeOther[@visible="true" and @x="${target.rect.x}" and @y="${target.rect.y}" and @height="${target.rect.height}"]`
+  );
+  await driver.execute('mobile: scroll', {
+    direction: 'down',
+    distance,
+    elementId: element.elementId
+  });
+  await browser.pause(300);
+  return true;
+}
+
+async function scrollUntilVisibleByDistance(id, distance = 0.35, attempts = 16) {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    if (await anyVisible(id)) {
+      return byId(id);
+    }
+    if (!(await scrollSettingsByDistance(distance))) {
+      break;
+    }
   }
   return waitForVisibleId(id);
 }
@@ -321,6 +439,7 @@ module.exports = {
   clickId,
   enableSwitch,
   scrollUntilVisible,
+  scrollUntilVisibleByDistance,
   openSheet,
   fillField,
   sendAssistantPrompt,

@@ -42,19 +42,32 @@ final class TaskStore {
                 task.tags.contains { selectedTags.contains($0) }
             }
         }
-        if sort == .manual {
+        if sort.keepsStoredOrder {
             return tagged
         }
         return tagged.sorted(by: sort.areInOrder)
     }
 
     func setSort(_ sort: TaskSort) {
-        if sort == .manual && self.sort != .manual {
+        if sort == .manual && !self.sort.keepsStoredOrder {
             tasks.sort(by: self.sort.areInOrder)
             persist()
         }
         self.sort = sort
         UserDefaults.standard.set(sort.rawValue, forKey: Self.sortKey)
+    }
+
+    func applyAutoOrder(_ orderedIDs: [UUID]) {
+        var remaining = tasks
+        var ordered: [TaskItem] = []
+        for id in orderedIDs {
+            guard let index = remaining.firstIndex(where: { $0.id == id }) else { continue }
+            ordered.append(remaining.remove(at: index))
+        }
+        tasks = ordered + remaining
+        sort = .auto
+        UserDefaults.standard.set(sort.rawValue, forKey: Self.sortKey)
+        persist()
     }
 
     func moveVisibleTasks(from source: IndexSet, to destination: Int) {

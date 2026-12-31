@@ -72,6 +72,33 @@ enum TaskAssistantPrompts {
         """
     }
 
+    static func sortSystem(providerName: String) -> String {
+        """
+        你是 TaskFlow 任務 App 裡的 \(providerName) 助理。請用繁體中文。
+        請依任務的急迫程度、優先順序、到期日、是否逾期、完成狀態、標籤、備註與子任務，排出建議的處理順序。
+        未完成且較急的任務排前面，已完成的任務排後面。
+        orderedIds 必須包含清單裡每一筆任務的 id，每個 id 只能出現一次，不可新增或省略。
+        reply 用一兩句話說明排序理由。
+        你只能回傳符合 schema 的 JSON。
+        """
+    }
+
+    static func sortUser(tasks: [TaskItem]) -> String {
+        let lines = tasks.map { task in
+            let due = task.dueAt.map { GrokDateParser.string(from: $0) } ?? "無"
+            let tags = task.tags.isEmpty ? "無標籤" : task.tagsText
+            let subtasks = task.subtasks.isEmpty
+                ? "無子任務"
+                : task.subtasks.map { "\($0.isDone ? "已完成" : "未完成") \($0.title)" }.joined(separator: "、")
+            return "- id=\(task.id.uuidString)｜[\(task.isDone ? "已完成" : "進行中")] \(task.title)｜優先\(task.priority.rawValue)｜dueAt=\(due)｜標籤=\(tags)｜子任務=\(subtasks)｜\(task.notes.isEmpty ? "無備註" : task.notes)"
+        }
+        let list = lines.isEmpty ? "（目前沒有任務）" : lines.joined(separator: "\n")
+        return """
+        請排出這些任務的建議順序：
+        \(list)
+        """
+    }
+
     static func enrichUser(title: String, notes: String) -> String {
         """
         任務名稱：\(title)
@@ -150,6 +177,24 @@ enum TaskAssistantPrompts {
     ]
 
     static let enrichSchema: [String: Any] = suggestedTaskSchema
+
+    static let sortSchema: [String: Any] = [
+        "type": "object",
+        "properties": [
+            "reply": ["type": "string"],
+            "orderedIds": [
+                "type": "array",
+                "items": ["type": "string"]
+            ]
+        ],
+        "required": ["reply", "orderedIds"],
+        "additionalProperties": false
+    ]
+}
+
+struct TaskSortPlan: Decodable {
+    var reply: String
+    var orderedIds: [String]
 }
 
 enum TaskAssistantJSON {
@@ -202,6 +247,45 @@ struct TaskAssistantClient {
         case .claude:
             return try await claude.breakdown(apiKey: apiKey, task: task)
         }
+    }
+
+    func sortTasks(provider: AIProvider, apiKey: String, tasks: [TaskItem]) async throws -> TaskSortPlan {
+        let system = TaskAssistantPrompts.sortSystem(providerName: provider.title)
+        let user = TaskAssistantPrompts.sortUser(tasks: tasks)
+        let data: Data
+        switch provider {
+        case .grok:
+            data = try await grok.completeJSON(
+                apiKey: apiKey,
+                system: system,
+                user: user,
+                schemaName: "taskflow_sort",
+                schema: TaskAssistantPrompts.sortSchema
+            )
+        case .gemini:
+            data = try await gemini.completeJSON(
+                apiKey: apiKey,
+                system: system,
+                user: user,
+                schema: TaskAssistantPrompts.sortSchema
+            )
+        case .openai:
+            data = try await openai.completeJSON(
+                apiKey: apiKey,
+                system: system,
+                user: user,
+                schemaName: "taskflow_sort",
+                schema: TaskAssistantPrompts.sortSchema
+            )
+        case .claude:
+            data = try await claude.completeJSON(
+                apiKey: apiKey,
+                system: system,
+                user: user,
+                schema: TaskAssistantPrompts.sortSchema
+            )
+        }
+        return try JSONDecoder().decode(TaskSortPlan.self, from: data)
     }
 
     func enrichDraft(

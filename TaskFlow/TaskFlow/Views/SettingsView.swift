@@ -1,18 +1,10 @@
 import SwiftUI
 
 struct SettingsView: View {
-    private enum KeyField: Hashable {
-        case grok
-        case gemini
-        case openai
-        case claude
-    }
-
     @Environment(TaskStore.self) private var taskStore
     @Environment(APIKeyStore.self) private var apiKeyStore
     @Environment(AIProviderStore.self) private var providerStore
     @Environment(\.dismiss) private var dismiss
-    @FocusState private var focusedKeyField: KeyField?
 
     @State private var apiKeyDraft = ""
     @State private var geminiKeyDraft = ""
@@ -62,7 +54,6 @@ struct SettingsView: View {
                         .textContentType(.password)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .focused($focusedKeyField, equals: .grok)
                         .accessibilityIdentifier(AccessibilityID.Settings.apiKey)
 
                     Button("儲存金鑰") {
@@ -105,7 +96,6 @@ struct SettingsView: View {
                         .textContentType(.password)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .focused($focusedKeyField, equals: .gemini)
                         .accessibilityIdentifier(AccessibilityID.Settings.geminiApiKey)
 
                     Button("儲存 Gemini 金鑰") {
@@ -148,7 +138,6 @@ struct SettingsView: View {
                         .textContentType(.password)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .focused($focusedKeyField, equals: .openai)
                         .accessibilityIdentifier(AccessibilityID.Settings.openAIApiKey)
 
                     Button("儲存 OpenAI 金鑰") {
@@ -191,7 +180,6 @@ struct SettingsView: View {
                         .textContentType(.password)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .focused($focusedKeyField, equals: .claude)
                         .accessibilityIdentifier(AccessibilityID.Settings.claudeApiKey)
 
                     Button("儲存 Claude 金鑰") {
@@ -238,13 +226,6 @@ struct SettingsView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("關閉") { dismiss() }
                         .accessibilityIdentifier(AccessibilityID.Settings.close)
-                }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("完成") {
-                        focusedKeyField = nil
-                    }
-                    .accessibilityIdentifier(AccessibilityID.Settings.keyboardDone)
                 }
             }
             .accessibilityIdentifier(AccessibilityID.Settings.screen)

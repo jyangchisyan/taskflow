@@ -2,6 +2,7 @@ import SwiftUI
 
 struct TaskListView: View {
     @Environment(TaskStore.self) private var taskStore
+    @Environment(APIKeyStore.self) private var apiKeyStore
     @Environment(AIProviderStore.self) private var providerStore
 
     @State private var isPresentingAdd = false
@@ -9,6 +10,11 @@ struct TaskListView: View {
     @State private var isPresentingGrok = false
     @State private var selectedTaskID: UUID?
     @State private var editMode: EditMode = .inactive
+    @State private var isAutoSorting = false
+    @State private var autoSortMessage = ""
+    @State private var autoSortError = ""
+
+    private let client = TaskAssistantClient()
 
     var body: some View {
         @Bindable var taskStore = taskStore
@@ -134,6 +140,33 @@ struct TaskListView: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 12)
             }
+
+            if isAutoSorting {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text("正在請 \(providerStore.provider.title) 排序任務…")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier(AccessibilityID.Tasks.autoSortStatus)
+                    Spacer()
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 12)
+            } else if !autoSortError.isEmpty {
+                Text(autoSortError)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                    .accessibilityIdentifier(AccessibilityID.Tasks.autoSortError)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 12)
+            } else if !autoSortMessage.isEmpty {
+                Text(autoSortMessage)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier(AccessibilityID.Tasks.autoSortStatus)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 12)
+            }
         }
     }
 
@@ -197,9 +230,15 @@ struct TaskListView: View {
         Menu {
             ForEach(TaskSort.allCases) { option in
                 Button {
-                    taskStore.setSort(option)
-                    if option == .manual {
-                        editMode = .active
+                    if option == .auto {
+                        Task { await runAutoSort() }
+                    } else {
+                        autoSortMessage = ""
+                        autoSortError = ""
+                        taskStore.setSort(option)
+                        if option == .manual {
+                            editMode = .active
+                        }
                     }
                 } label: {
                     if taskStore.sort == option {
@@ -217,7 +256,7 @@ struct TaskListView: View {
                 .frame(width: 36, height: 36)
                 .background(Color(.secondarySystemGroupedBackground), in: Circle())
         }
-                .accessibilityIdentifier(AccessibilityID.Tasks.sort)
+        .accessibilityIdentifier(AccessibilityID.Tasks.sort)
         .accessibilityLabel("排序，\(taskStore.sort.title)")
         .fixedSize()
 
@@ -319,6 +358,43 @@ struct TaskListView: View {
             return "標籤篩選"
         }
         return "標籤篩選，\(TaskTags.display(taskStore.selectedTags))"
+    }
+
+    private func runAutoSort() async {
+        guard !isAutoSorting else { return }
+        autoSortMessage = ""
+        autoSortError = ""
+        editMode = .inactive
+
+        let tasks = taskStore.tasks
+        guard !tasks.isEmpty else {
+            autoSortError = "目前沒有任務可以排序。"
+            return
+        }
+
+        let provider = providerStore.provider
+        if LaunchConfiguration.isUITesting {
+            taskStore.applyAutoOrder(Array(tasks.map(\.id).reversed()))
+            autoSortMessage = "UI 測試模式已略過 \(provider.title) API，並套用測試排序。"
+            return
+        }
+
+        guard let apiKey = apiKeyStore.resolvedKey(for: provider) else {
+            autoSortError = provider.missingKeyMessage
+            return
+        }
+
+        isAutoSorting = true
+        defer { isAutoSorting = false }
+
+        do {
+            let result = try await client.sortTasks(provider: provider, apiKey: apiKey, tasks: tasks)
+            let orderedIDs = result.orderedIds.compactMap(UUID.init(uuidString:))
+            taskStore.applyAutoOrder(orderedIDs)
+            autoSortMessage = result.reply.isEmpty ? "已依 \(provider.title) 的建議重新排序。" : result.reply
+        } catch {
+            autoSortError = error.localizedDescription
+        }
     }
 
     private func tagFilterBinding(_ tag: String) -> Binding<Bool> {

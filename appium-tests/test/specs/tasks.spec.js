@@ -189,7 +189,11 @@ describe('Tasks', () => {
 
     await scrollUntilVisible('detail.reorderSubtasks');
     await clickId('detail.reorderSubtasks');
+    await waitForReorderButtonLabel('完成排列');
     await dragSubtaskBelow('先做這件', '再做這件');
+    if ((await visibleSubtaskTitles()).join('\n') !== '再做這件\n先做這件') {
+      await dragSubtaskBelow('先做這件', '再做這件');
+    }
     await expect(await visibleSubtaskTitles()).toEqual(['再做這件', '先做這件']);
 
     await clickId('detail.reorderSubtasks');
@@ -202,6 +206,26 @@ describe('Tasks', () => {
     await waitForVisibleSubtaskTitle('再做這件');
     await waitForVisibleSubtaskTitle('先做這件');
     await expect(await visibleSubtaskTitles()).toEqual(['再做這件', '先做這件']);
+  });
+
+  it('auto sorts tasks in UI testing mode and keeps the order', async () => {
+    await addTask({ title: '第一筆任務' });
+    await addTask({ title: '第二筆任務' });
+    await expect(await visibleTaskTitles()).toEqual(['第二筆任務', '第一筆任務']);
+
+    await chooseSort('tasks.sort.auto');
+    await expect(await waitForVisibleId('tasks.autoSortStatus')).toHaveText(
+      expect.stringMatching(/UI 測試模式已略過 Grok API，並套用測試排序。/)
+    );
+    await expect(await visibleTaskTitles()).toEqual(['第一筆任務', '第二筆任務']);
+
+    await driver.execute('mobile: terminateApp', { bundleId: 'com.samueljiang.TaskFlow' });
+    await driver.execute('mobile: launchApp', {
+      bundleId: 'com.samueljiang.TaskFlow',
+      arguments: ['-UITesting']
+    });
+    await waitForVisibleId('tasks.add');
+    await expect(await visibleTaskTitles()).toEqual(['第一筆任務', '第二筆任務']);
   });
 
   it('sorts tasks by priority and due date', async () => {
@@ -424,6 +448,7 @@ function sortLabel(optionId) {
     case 'tasks.sort.dueSoon': return '到期日：近到遠';
     case 'tasks.sort.dueLate': return '到期日：遠到近';
     case 'tasks.sort.manual': return '手動排序';
+    case 'tasks.sort.auto': return 'AI自動排序';
     default: return '最新建立';
   }
 }
@@ -439,6 +464,21 @@ async function addDetailSubtask(title) {
     `-ios predicate string:name BEGINSWITH "detail.subtask." AND name ENDSWITH ".title" AND label == "${title}"`
   );
   await subtaskTitle.waitForExist({ timeout: 8000 });
+}
+
+async function waitForReorderButtonLabel(label) {
+  await browser.waitUntil(
+    async () => {
+      const button = await byId('detail.reorderSubtasks');
+      const text = await button.getText();
+      const name = await button.getAttribute('label');
+      return text === label || name === label;
+    },
+    {
+      timeout: 8000,
+      timeoutMsg: `detail.reorderSubtasks did not become ${label}`
+    }
+  );
 }
 
 async function waitForVisibleSubtaskTitle(title) {

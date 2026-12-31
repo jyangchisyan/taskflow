@@ -36,13 +36,21 @@
 24. 把含子任務與 JSON 子任務欄位的版本安裝到實體 iPhone，並保留原本的任務與 Keychain 金鑰。
 25. 新增 OpenAI 與 Claude API。設定頁可選擇這兩個服務，金鑰另外存在 Keychain。
 26. 任務與子任務可自由排列順序。排序選單可選「手動排序」，詳情頁可排列子任務。
+27. 排序選單新增「自動排序」，會請目前選擇的 AI 依任務內容排出建議順序。
+28. 把含自動排序的版本安裝到實體 iPhone，並保留原本的任務與 Keychain 金鑰。
+29. 設定頁輸入 API 金鑰時，不再顯示鍵盤上的「完成」按鈕。
+30. 把拿掉設定頁鍵盤「完成」按鈕的版本安裝到實體 iPhone，並保留原本的任務與 Keychain 金鑰。
+31. OpenAI 金鑰測試改用 `mobile: scroll` 往下捲設定區塊，每次 `distance` 為 `0.35`。
+32. 排序選單的「自動排序」改名為「AI自動排序」。
+33. 把排序選單改為「AI自動排序」的版本安裝到實體 iPhone，並保留原本的任務與 Keychain 金鑰。
 
 ## 功能
 
 - 啟動後直接進入任務列表；「任務」標題固定在摘要與篩選列上方，清單捲動時標題不跟著移動
 - 新增、完成、篩選、排序、查看任務；列表可右滑切換完成狀態，左滑刪除，也可從詳情頁刪除
-- 排序圖示可依最新建立、手動排序、優先順序高到低、低到高，或到期日近到遠、遠到近排列；選擇會記住，重開 App 後仍使用上次的排序
+- 排序圖示可依最新建立、手動排序、AI自動排序、優先順序高到低、低到高，或到期日近到遠、遠到近排列；選擇會記住，重開 App 後仍使用上次的排序
 - 手動排序時可拖曳任務調整順序；任務詳情可排列子任務。順序會保存，重開 App 後仍在
+- AI自動排序會呼叫目前選擇的 AI，依急迫程度、優先順序、到期日與完成狀態排出建議順序；排出的順序會保存
 - 新增任務時可設定到期日期與時間，列表與詳情會標明到期日
 - 新增任務時可填標籤，多個標籤用頓號或逗號分隔；列表與詳情會顯示，詳情頁可再修改
 - 任務詳情可新增子任務、勾選完成、刪除或排列順序；列表會顯示子任務進度
@@ -266,12 +274,13 @@ npx wdio run ./wdio.conf.js
 
 - 最新建立
 - 手動排序
+- AI自動排序
 - 優先：高到低
 - 優先：低到高
 - 到期日：近到遠
 - 到期日：遠到近
 
-最新建立、優先順序與到期日排序只改變目前畫面的顯示順序。依到期日排序時，沒有到期日的任務排在後面。選擇「手動排序」後，可拖曳列表右側把手調整任務順序；按「完成」後仍維持這個順序。手動順序會保存，重開 App 後仍在。選擇會存在本機，重開 App 後仍使用上次的排序。
+最新建立、優先順序與到期日排序只改變目前畫面的顯示順序。依到期日排序時，沒有到期日的任務排在後面。選擇「手動排序」後，可拖曳列表右側把手調整任務順序；按「完成」後仍維持這個順序。手動順序會保存，重開 App 後仍在。選擇「AI自動排序」後，會請設定頁目前選擇的 AI 讀取任務的優先順序、到期日、標籤、備註與子任務，排出建議順序。若尚未設定該服務的金鑰，列表會提示先到設定頁貼上金鑰。AI自動排序的結果會保存，重開 App 後仍在，不會在啟動時再次呼叫 AI。選擇會存在本機，重開 App 後仍使用上次的排序。
 
 ## 到期日
 
@@ -407,6 +416,7 @@ Markdown 會分成「進行中」與「已完成」兩段，例如：
 - 用排序圖示依優先順序與到期日排列任務
 - 手動排列任務順序，重開 App 後仍維持
 - 在任務詳情排列子任務順序
+- UI 測試模式下選擇 AI自動排序會略過 API，並套用測試排序
 - 設定頁顯示任務數量
 - 設定頁可把任務清單匯出成 Markdown
 - 開啟 Grok 助理畫面
@@ -417,7 +427,7 @@ Markdown 會分成「進行中」與「已完成」兩段，例如：
 - 設定頁的 Gemini API 金鑰存在 Keychain，重開 App 後仍在；若原本已有金鑰，測試不會覆寫或清除它
 - 選擇 Gemini 後，UI 測試模式會略過 Gemini API
 - 設定頁顯示 OpenAI API 金鑰狀態
-- 設定頁的 OpenAI API 金鑰存在 Keychain，重開 App 後仍在；若原本已有金鑰，測試不會覆寫或清除它
+- 設定頁的 OpenAI API 金鑰存在 Keychain，重開 App 後仍在；若原本已有金鑰，測試不會覆寫或清除它。輸入金鑰時用 `mobile: scroll` 往下捲設定區塊，每次 `distance` 為 `0.35`
 - 選擇 OpenAI 後，UI 測試模式會略過 OpenAI API
 - 設定頁顯示 Claude API 金鑰狀態
 - 設定頁的 Claude API 金鑰存在 Keychain，重開 App 後仍在；若原本已有金鑰，測試不會覆寫或清除它
@@ -514,6 +524,9 @@ Button {
 - `tasks.add`
 - `tasks.sort`
 - `tasks.sort.manual`
+- `tasks.sort.auto`
+- `tasks.autoSortStatus`
+- `tasks.autoSortError`
 - `tasks.reorder`
 - `tasks.reorderDone`
 - `tasks.tagFilter`
@@ -532,7 +545,6 @@ Button {
 - `settings.provider.claude`
 - `settings.keyStatus`
 - `settings.geminiKeyStatus`
-- `settings.keyboardDone`
 - `tasks.row.<uuid>.toggle`
 - `tasks.row.<uuid>.swipeToggle`
 - `tasks.row.<uuid>.delete`
@@ -662,7 +674,7 @@ SwiftUI toolbar 常見。解法是 `strictSelectors: false`，再優先選可見
 XCUITest driver 要先編譯 WebDriverAgent。之後同一台機器會快很多。
 
 **鍵盤可能擋住下方按鈕**  
-新增任務頁加上標籤欄後，到期日開關、AI 補完按鈕，以及助理的「套用變更」，都可能被鍵盤擋住。測試會先捲到元件可見再點。iOS Switch 用整列點擊常常不會切換，測試改點右側開關。
+新增任務頁加上標籤欄後，到期日開關、AI 補完按鈕，以及助理的「套用變更」，都可能被鍵盤擋住。測試會先捲到元件可見再點。iOS Switch 用整列點擊常常不會切換，測試改點右側開關。OpenAI 金鑰輸入改對設定區塊做 `mobile: scroll`，`direction` 為 `down`，`distance` 為 `0.35`。手勢起點避開金鑰欄與鍵盤，避免一次捲太遠把儲存按鈕捲出畫面。
 
 **左滑刪除要先滑出按鈕**  
 任務列的刪除按鈕平常不在畫面上。測試先對該列做 `mobile: swipe`，再點 `tasks.row.<uuid>.delete`。
@@ -671,7 +683,7 @@ XCUITest driver 要先編譯 WebDriverAgent。之後同一台機器會快很多�
 測試對任務列做較長的向右拖曳，確認滑動本身會切換完成狀態。若只露出按鈕，再點 `tasks.row.<uuid>.swipeToggle`。
 
 **排序選單用識別碼選項**  
-排序按鈕是 `tasks.sort`。選項識別碼是 `tasks.sort.manual`、`tasks.sort.priorityHigh`、`tasks.sort.priorityLow`、`tasks.sort.dueSoon`、`tasks.sort.dueLate`。手動排序時，完成排列是 `tasks.reorderDone`。
+排序按鈕是 `tasks.sort`。選項識別碼是 `tasks.sort.manual`、`tasks.sort.auto`、`tasks.sort.priorityHigh`、`tasks.sort.priorityLow`、`tasks.sort.dueSoon`、`tasks.sort.dueLate`。手動排序時，完成排列是 `tasks.reorderDone`。AI自動排序的狀態是 `tasks.autoSortStatus`，錯誤是 `tasks.autoSortError`。
 
 **標籤篩選用勾選**  
 標籤按鈕是 `tasks.tagFilter`。選項識別碼是 `tasks.tagFilter.<標籤>`，例如 `tasks.tagFilter.工作`。取消勾選用 `tasks.tagFilter.clear`。
@@ -684,7 +696,7 @@ XCUITest driver 要先編譯 WebDriverAgent。之後同一台機器會快很多�
 
 ## 9. 建議練習順序
 
-1. 跑 `./scripts/test.sh`，看 30 項測試怎麼過
+1. 跑 `./scripts/test.sh`，看 31 項測試怎麼過
 2. 打開 `launch.spec.js`，對照畫面上的 `tasks.add`、`tasks.summary`
 3. 改一個斷言，例如把摘要文字改成錯的字，看測試如何失敗
 4. 在 `tasks.spec.js` 加一條新測試：新增任務後，用 `tasks.filter.active` 確認它還在未完成列表

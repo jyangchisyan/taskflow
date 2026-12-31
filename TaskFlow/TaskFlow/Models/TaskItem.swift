@@ -27,6 +27,7 @@ enum TaskPriority: String, Codable, CaseIterable, Identifiable {
 enum TaskSort: String, CaseIterable, Identifiable {
     case newest
     case manual
+    case auto
     case priorityHigh
     case priorityLow
     case dueSoon
@@ -38,6 +39,7 @@ enum TaskSort: String, CaseIterable, Identifiable {
         switch self {
         case .newest: return "最新建立"
         case .manual: return "手動排序"
+        case .auto: return "AI自動排序"
         case .priorityHigh: return "優先：高到低"
         case .priorityLow: return "優先：低到高"
         case .dueSoon: return "到期日：近到遠"
@@ -49,11 +51,15 @@ enum TaskSort: String, CaseIterable, Identifiable {
         "tasks.sort.\(rawValue)"
     }
 
+    var keepsStoredOrder: Bool {
+        self == .manual || self == .auto
+    }
+
     func areInOrder(_ lhs: TaskItem, _ rhs: TaskItem) -> Bool {
         switch self {
         case .newest:
             return lhs.createdAt > rhs.createdAt
-        case .manual:
+        case .manual, .auto:
             return false
         case .priorityHigh:
             if lhs.priority.rank != rhs.priority.rank {
