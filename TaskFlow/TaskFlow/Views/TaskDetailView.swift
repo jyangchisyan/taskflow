@@ -17,7 +17,6 @@ struct TaskDetailView: View {
     @State private var subtaskDraft = ""
     @State private var subtaskError = ""
     @State private var subtaskEditMode: EditMode = .inactive
-    @FocusState private var isSubtaskFieldFocused: Bool
 
     private let client = TaskAssistantClient()
 
@@ -101,7 +100,6 @@ struct TaskDetailView: View {
 
                         TextField("新增子任務", text: $subtaskDraft)
                             .submitLabel(.done)
-                            .focused($isSubtaskFieldFocused)
                             .onSubmit {
                                 addSubtask(to: task.id)
                             }
@@ -207,15 +205,6 @@ struct TaskDetailView: View {
                 .navigationTitle("任務詳情")
                 .navigationBarTitleDisplayMode(.inline)
                 .environment(\.editMode, subtaskEditMode == .active ? $subtaskEditMode : .constant(.inactive))
-                .toolbar {
-                    ToolbarItemGroup(placement: .keyboard) {
-                        Spacer()
-                        Button("完成") {
-                            isSubtaskFieldFocused = false
-                        }
-                        .accessibilityIdentifier(AccessibilityID.Detail.keyboardDone)
-                    }
-                }
                 .confirmationDialog("確定要刪除這筆任務？", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
                     Button("刪除", role: .destructive) {
                         taskStore.delete(task.id)

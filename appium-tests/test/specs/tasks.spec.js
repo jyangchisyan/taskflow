@@ -9,7 +9,7 @@ const {
   openSheet,
   fillField,
   hideKeyboardIfNeeded,
-  dismissKeyboardDone,
+  submitDetailSubtask,
   resetApp,
   addTask,
   findTaskTitle,
@@ -48,9 +48,7 @@ describe('Tasks', () => {
 
     await scrollUntilVisible('detail.subtaskTitle');
     await fillField('detail.subtaskTitle', '整理大綱');
-    await dismissKeyboardDone('detail.keyboardDone');
-    await scrollUntilVisible('detail.addSubtask');
-    await clickId('detail.addSubtask');
+    await submitDetailSubtask();
 
     const subtaskTitle = await $(
       '-ios predicate string:name BEGINSWITH "detail.subtask." AND name ENDSWITH ".title" AND label == "整理大綱"'
@@ -182,7 +180,6 @@ describe('Tasks', () => {
 
     await addDetailSubtask('先做這件');
     await addDetailSubtask('再做這件');
-    await dismissKeyboardDone('detail.keyboardDone');
     await waitForVisibleSubtaskTitle('先做這件');
     await waitForVisibleSubtaskTitle('再做這件');
     await expect(await visibleSubtaskTitles()).toEqual(['先做這件', '再做這件']);
@@ -456,10 +453,7 @@ function sortLabel(optionId) {
 async function addDetailSubtask(title) {
   await scrollUntilVisible('detail.subtaskTitle');
   await fillField('detail.subtaskTitle', title);
-  await dismissKeyboardDone('detail.keyboardDone');
-  await hideKeyboardIfNeeded();
-  await scrollUntilVisible('detail.addSubtask');
-  await clickId('detail.addSubtask');
+  await submitDetailSubtask();
   const subtaskTitle = await $(
     `-ios predicate string:name BEGINSWITH "detail.subtask." AND name ENDSWITH ".title" AND label == "${title}"`
   );

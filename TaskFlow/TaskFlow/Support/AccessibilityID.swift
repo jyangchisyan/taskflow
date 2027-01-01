@@ -73,7 +73,6 @@ enum AccessibilityID {
         static let subtaskError = "detail.subtaskError"
         static let subtaskProgress = "detail.subtaskProgress"
         static let reorderSubtasks = "detail.reorderSubtasks"
-        static let keyboardDone = "detail.keyboardDone"
 
         static func subtaskTitle(_ id: UUID) -> String { "detail.subtask.\(id.uuidString).title" }
         static func subtaskToggle(_ id: UUID) -> String { "detail.subtask.\(id.uuidString).toggle" }

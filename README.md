@@ -43,6 +43,8 @@
 31. OpenAI 金鑰測試改用 `mobile: scroll` 往下捲設定區塊，每次 `distance` 為 `0.35`。
 32. 排序選單的「自動排序」改名為「AI自動排序」。
 33. 把排序選單改為「AI自動排序」的版本安裝到實體 iPhone，並保留原本的任務與 Keychain 金鑰。
+34. 任務詳情輸入標籤或子任務時，不再顯示鍵盤上的「完成」按鈕。
+35. 把拿掉任務詳情鍵盤「完成」按鈕的版本安裝到實體 iPhone，並保留原本的任務與 Keychain 金鑰。
 
 ## 功能
 
@@ -536,7 +538,6 @@ Button {
 - `detail.subtaskTitle`
 - `detail.addSubtask`
 - `detail.reorderSubtasks`
-- `detail.keyboardDone`
 - `detail.subtask.<uuid>.toggle`
 - `settings.taskCount`
 - `settings.provider.grok`
@@ -689,7 +690,7 @@ XCUITest driver 要先編譯 WebDriverAgent。之後同一台機器會快很多�
 標籤按鈕是 `tasks.tagFilter`。選項識別碼是 `tasks.tagFilter.<標籤>`，例如 `tasks.tagFilter.工作`。取消勾選用 `tasks.tagFilter.clear`。
 
 **子任務在詳情頁操作**  
-新增欄位是 `detail.subtaskTitle`，加入按鈕是 `detail.addSubtask`。勾選用 `detail.subtask.<uuid>.toggle`。排列子任務是 `detail.reorderSubtasks`。列表進度是 `tasks.row.<uuid>.subtasks`。
+新增欄位是 `detail.subtaskTitle`，加入按鈕是 `detail.addSubtask`。勾選用 `detail.subtask.<uuid>.toggle`。排列子任務是 `detail.reorderSubtasks`。列表進度是 `tasks.row.<uuid>.subtasks`。任務詳情不再顯示鍵盤上方的「完成」按鈕；輸入子任務後，測試會按鍵盤上的 Done 鍵加入子任務並收起鍵盤。
 
 **Grok、Gemini、OpenAI 與 Claude 測試預設不打真的 API**  
 `wdio.conf.js` 會帶 `-UITesting`。要驗證真實回覆時，需重開 App 且不要帶 `-UITesting`、`-ResetState`，並使用 `noReset: true`，以免清掉 Keychain 金鑰。

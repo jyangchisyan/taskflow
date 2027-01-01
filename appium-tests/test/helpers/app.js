@@ -132,23 +132,17 @@ async function enableSwitch(id) {
   return byId(id);
 }
 
-async function dismissKeyboardDone(id) {
-  try {
-    if (!(await driver.isKeyboardShown())) {
-      return;
-    }
-  } catch {
+async function submitDetailSubtask() {
+  if (!(await keyboardStillShown())) {
     return;
   }
 
-  const matches = await matchingElements(id);
-  for (const match of matches) {
-    if (isTruthyAttribute(await match.getAttribute('visible'))) {
-      await match.click();
-      await browser.pause(300);
-      return;
-    }
+  try {
+    await driver.hideKeyboard('pressKey', 'Done');
+  } catch {
+    await driver.hideKeyboard('pressKey', '完成');
   }
+  await browser.pause(300);
 }
 
 async function keyboardStillShown() {
@@ -359,7 +353,7 @@ async function hideKeyboardIfNeeded() {
     return;
   }
 
-  const dismissTargets = ['detail.keyboardDone', 'addTask.notes', 'tasks.summary'];
+  const dismissTargets = ['detail.title', 'detail.notes', 'addTask.notes', 'tasks.summary'];
   for (const id of dismissTargets) {
     const matches = await matchingElements(id);
     if (matches.length > 0) {
@@ -445,7 +439,7 @@ module.exports = {
   sendAssistantPrompt,
   hideKeyboardIfNeeded,
   dismissSettingsKeyboard,
-  dismissKeyboardDone,
+  submitDetailSubtask,
   resetApp,
   addTask,
   findTaskTitle,
